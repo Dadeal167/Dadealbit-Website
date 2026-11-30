@@ -1,0 +1,149 @@
+name: 更新官网在线编辑器
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 只构建和检查
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-editor-update
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'Dadeal167/Dadealbit-Website' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      source: ${{ github.sha }}
+      release: ${{ steps.package.outputs.release }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: 获取编辑器的正式版本号
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api repos/Dadeal167/Dadeal.bit-Markdown-Editor/releases/latest --jq .tag_name)
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo '::error::编辑器最新正式版须使用 vX.Y.Z 标签。'
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]] &&
+            packaged=$(node scripts/check-site.mjs) && [[ "$packaged" == "${tag#v}-"* ]] &&
+            live=$(curl --fail --silent --show-error --max-time 10 "https://dadealbit.xyz/editor/?release=$packaged") &&
+            [[ "$live" == *"./releases/$packaged/assets/"* ]]; then
+            echo "::notice::官网已提供 $tag。"
+            exit 0
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        if: steps.release.outputs.tag != ''
+        with:
+          repository: Dadeal167/Dadeal.bit-Markdown-Editor
+          ref: refs/tags/${{ steps.release.outputs.tag }}
+          path: editor-source
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: steps.release.outputs.tag != ''
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: 使用锁定依赖构建在线编辑器
+        if: steps.release.outputs.tag != ''
+        working-directory: editor-source
+        env:
+          DADEALBIT_ONLINE_SPINE: '0'
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          if [[ "$VITE_SUPABASE_URL" != https://* ||
+                "$VITE_SUPABASE_PUBLISHABLE_KEY" != sb_publishable_* ]]; then
+            echo '::error::请在官网仓库设置有效的 VITE_SUPABASE_URL 与 VITE_SUPABASE_PUBLISHABLE_KEY 变量。'
+            exit 1
+          fi
+          [[ "v$(node -p "require('./package.json').version")" == "$RELEASE_TAG" ]]
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm build:online
+      - name: 打包和检查官网编辑器
+        if: steps.release.outputs.tag != ''
+        id: package
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          node scripts/package-editor.mjs editor-source/dist/online "${RELEASE_TAG#v}"
+          release=$(node scripts/check-site.mjs)
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: ${{ steps.package.outputs.release != '' && (github.event_name != 'workflow_dispatch' || !inputs.dry_run) }}
+        with:
+          name: website-editor
+          path: |
+            editor/index.html
+            editor/sw.js
+            editor/shell-${{ steps.package.outputs.release }}.html
+            editor/releases/${{ steps.package.outputs.release }}/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: ${{ needs.build.outputs.release != '' && (github.event_name != 'workflow_dispatch' || !inputs.dry_run) }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.build.outputs.source }}
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: website-editor
+          path: editor/
+      - name: 更新网站文件并请求 Pages 构建
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+          RELEASE_ID: ${{ needs.build.outputs.release }}
+        run: |
+          current=$(gh api repos/Dadeal167/Dadeal.bit-Markdown-Editor/releases/latest --jq .tag_name)
+          if [[ "$current" != "$RELEASE_TAG" ]]; then
+            echo "::notice::$RELEASE_TAG 已被 $current 取代，本次构建不发布。"
+            exit 0
+          fi
+          gh auth setup-git
+          git add -- editor/
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "更新官网在线编辑器至 $RELEASE_TAG"
+            git push origin HEAD:main
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/pages/builds" --method POST
+          for attempt in {1..20}; do
+            if live=$(curl --fail --silent --show-error --max-time 10 \
+              "https://dadealbit.xyz/editor/?release=$RELEASE_ID") &&
+              [[ "$live" == *"./releases/$RELEASE_ID/assets/"* ]]; then
+              echo "官网已提供 $RELEASE_ID。"
+              exit 0
+            fi
+            sleep 12
+          done
+          echo "::error::已请求 Pages 构建，限时内未检测到官网版本 $RELEASE_ID。请查看 Pages 构建日志。"
+          exit 1

@@ -14,9 +14,16 @@ const output = fileURLToPath(new URL('../editor/', import.meta.url))
 const html = await readFile(join(input, 'index.html'), 'utf8')
 const manifestSource = await readFile(join(input, '.vite', 'manifest.json'), 'utf8')
 const manifest = JSON.parse(manifestSource)
-const files = await listBuildFiles(input)
+const buildFiles = await listBuildFiles(input)
+const pwaDirectory = fileURLToPath(new URL('./editor-pwa/', import.meta.url))
+const pwaFiles = await listBuildFiles(pwaDirectory)
+const pwaSources = new Map(pwaFiles.map(file => [file, join(pwaDirectory, file)]))
+for (const file of buildFiles) {
+  if (pwaSources.has(file)) throw new Error(`Build output conflicts with editor install asset: ${file}`)
+}
+const files = [...buildFiles, ...pwaFiles].sort()
 const releaseFiles = new Set(files)
-const coreFiles = new Set()
+const coreFiles = new Set(pwaFiles)
 const staticImports = new Set()
 const fontFamily = file => file.replace(/-[a-z0-9_-]{8}\.[^.]+$/i, '')
 const woff2Families = new Set(files.filter(file => file.endsWith('.woff2')).map(fontFamily))
@@ -56,7 +63,8 @@ async function listBuildFiles(directory, prefix = '') {
 const digest = createHash('sha256').update(html).update(manifestSource)
 digest.update(await readFile(new URL(import.meta.url)))
 digest.update(await readFile(new URL('./package-editor-startup.mjs', import.meta.url)))
-for (const file of files) digest.update(file).update(await readFile(join(input, file)))
+const sourceFor = file => pwaSources.get(file) ?? join(input, file)
+for (const file of files) digest.update(file).update(await readFile(sourceFor(file)))
 const release = `${version}-${digest.digest('hex').slice(0, 12)}`
 const releasePath = `releases/${release}/`
 const offlineShell = `shell-${release}.html`
@@ -66,7 +74,7 @@ const worker = renderEditorWorker({ release, releasePath, files, coreFiles: [...
 const releaseRoot = join(output, releasePath)
 const directories = new Set(files.map(file => dirname(join(releaseRoot, file))))
 for (const directory of directories) await mkdir(directory, { recursive: true })
-await Promise.all(files.map(file => copyFile(join(input, file), join(releaseRoot, file))))
+await Promise.all(files.map(file => copyFile(sourceFor(file), join(releaseRoot, file))))
 await writeFile(join(output, offlineShell), shell)
 await writeFile(join(output, 'sw.js'), worker)
 await writeFile(join(output, 'index.html'), shell)

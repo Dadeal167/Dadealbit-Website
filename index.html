@@ -10,10 +10,9 @@
   <meta property="og:description" content="写公式、整理笔记、排出讲义。打开浏览器即可开始。">
   <meta property="og:image" content="https://dadealbit.xyz/assets/editor-preview.png">
   <link rel="icon" href="./assets/mark.webp" type="image/webp" sizes="100x100">
-  <link rel="stylesheet" href="./assets/site.css?v=5">
+  <link rel="stylesheet" href="./assets/site.css?v=6">
   <script src="./assets/pointer.js" defer></script>
-  <script src="./assets/site.js?v=3" defer></script>
-  <script src="./assets/spine-preview.js?v=2" defer></script>
+  <script src="./assets/site.js?v=5" defer></script>
   <title>Dadealbit Markdown 编辑器</title>
 </head>
 <body>
@@ -40,9 +39,12 @@
           <h1 class="heading-1" id="hero-title">写的时候像 Word，<br><span>存下来像 Markdown。</span></h1>
           <p class="intro body-3">用符号面板或 LaTeX 写公式，把推导和图表整理成笔记，再导出 Word 或 PDF。</p>
           <div class="hero-actions">
-            <a class="button button-md primary" href="./editor/index.html" data-open-editor>打开在线编辑器</a>
-            <a class="button button-md secondary plot-home-link" href="./plot/index.html">
-              <img src="./assets/icons/sigma.svg" width="20" height="20" alt="">坐标绘图
+            <a class="button button-md primary" href="./editor/index.html" data-open-editor>
+              <img class="ui-icon" src="./assets/icons/pencil.svg" width="20" height="20" alt="">
+              <span>打开在线编辑器</span>
+            </a>
+            <a class="button button-md secondary" href="./plot/index.html">
+              <img class="ui-icon" src="./assets/icons/sigma.svg" width="20" height="20" alt="">坐标绘图
             </a>
           </div>
           <div class="hero-details caption-2">
@@ -54,29 +56,19 @@
         <div class="preview-shell">
           <section class="preview" aria-label="编辑器功能演示">
             <canvas class="hero-motion" aria-hidden="true"></canvas>
-            <input type="radio" name="editor-preview" id="preview-wallpaper" aria-controls="wallpaper-demo" checked>
-            <input type="radio" name="editor-preview" id="preview-formulas" aria-controls="formulas-demo">
+            <input type="radio" name="editor-preview" id="preview-formulas" aria-controls="formulas-demo" checked>
             <input type="radio" name="editor-preview" id="preview-publication" aria-controls="publication-demo">
             <div class="preview-tabs" aria-label="演示内容">
-              <label class="title-4" for="preview-wallpaper">动态壁纸</label>
-              <label class="title-4" for="preview-formulas">公式与讲义</label>
-              <label class="title-4" for="preview-publication">Word / PDF</label>
+              <label class="title-4" for="preview-formulas">
+                <img class="ui-icon" src="./assets/icons/sigma.svg" width="20" height="20" alt="">
+                <span>公式与讲义</span>
+              </label>
+              <label class="title-4" for="preview-publication">
+                <img class="ui-icon" src="./assets/icons/file-text.svg" width="20" height="20" alt="">
+                <span>Word / PDF</span>
+              </label>
             </div>
             <div class="preview-panels">
-              <article class="preview-panel wallpaper-demo" id="wallpaper-demo" aria-labelledby="wallpaper-title">
-                <div class="preview-media spine-frame">
-                  <div class="spine-stage" id="spine-stage" role="img" aria-label="《蔚蓝档案》海边场景的 Spine 动画" data-state="loading"></div>
-                  <div class="spine-placeholder">
-                    <p class="body-3" id="spine-status" role="status">正在加载动态壁纸…</p>
-                    <button class="button button-md secondary" type="button" id="spine-retry" hidden>重试</button>
-                  </div>
-                </div>
-                <div class="preview-copy">
-                  <h2 class="heading-5" id="wallpaper-title">让正文浮在动态壁纸上</h2>
-                  <p class="caption-2">在完整版里调整壁纸、正文材质和构图。</p>
-                  <p class="caption-2 preview-source">Spine 场景来自《蔚蓝档案》官方游戏。</p>
-                </div>
-              </article>
               <article class="preview-panel formulas-demo" id="formulas-demo" aria-labelledby="formula-title">
                 <div class="preview-media">
                   <img src="./assets/editor-preview.png" alt="二次函数讲义的编辑器实拍，正文中有配方法公式、例题和结果表格" width="1500" height="950" loading="lazy">
@@ -107,12 +99,24 @@
         <p class="body-3">从草稿里的一行算式，到可以发给同学的一份讲义。先把思路写下来，等内容理顺了，再补上图表、编号和排版。</p>
       </div>
       <nav class="section-links" aria-label="功能详情">
-        <a class="title-4" href="#math">公式写作</a>
-        <a class="title-4" href="#workspace">本地工作区</a>
-        <a class="title-4" href="#wallpapers">动态壁纸</a>
-        <a class="title-4" href="#publication">出版与知乎</a>
-        <a class="title-4" href="#quickstart">快速上手</a>
-        <a class="title-4" href="#faq">常见问题</a>
+        <a class="title-4" href="#math">
+          <img class="ui-icon" src="./assets/icons/sigma.svg" width="20" height="20" alt="">公式写作
+        </a>
+        <a class="title-4" href="#workspace">
+          <img class="ui-icon" src="./assets/icons/folder-open.svg" width="20" height="20" alt="">本地工作区
+        </a>
+        <a class="title-4" href="#wallpapers">
+          <img class="ui-icon" src="./assets/icons/image-sparkle.svg" width="20" height="20" alt="">动态壁纸
+        </a>
+        <a class="title-4" href="#publication">
+          <img class="ui-icon" src="./assets/icons/file-text.svg" width="20" height="20" alt="">出版与知乎
+        </a>
+        <a class="title-4" href="#quickstart">
+          <img class="ui-icon" src="./assets/icons/book-open.svg" width="20" height="20" alt="">快速上手
+        </a>
+        <a class="title-4" href="#faq">
+          <img class="ui-icon" src="./assets/icons/circle-help.svg" width="20" height="20" alt="">常见问题
+        </a>
       </nav>
     </section>
 
@@ -175,7 +179,7 @@
           </div>
         </dl>
       </div>
-      <div class="detail-media pink-media wallpaper-gallery" role="group" aria-label="动态壁纸实拍">
+      <div class="detail-media pink-media wallpaper-gallery" role="group" aria-label="动态壁纸截图" aria-describedby="wallpaper-credit">
         <input type="radio" name="wallpaper-screenshot" id="gallery-swimsuit" aria-controls="shot-swimsuit" checked>
         <input type="radio" name="wallpaper-screenshot" id="gallery-mika" aria-controls="shot-mika">
         <div class="gallery-options">
@@ -183,12 +187,12 @@
           <label class="title-4" for="gallery-mika">未花</label>
         </div>
         <figure class="wallpaper-shot" id="shot-swimsuit">
-          <img src="./assets/wallpaper-mika-swimsuit.png" alt="未花（泳装）的 Spine 场景显示在半透明讲义后方" width="2549" height="1403" loading="lazy" decoding="async">
+          <img src="./assets/wallpaper-mika-swimsuit.webp" alt="未花（泳装）的 Spine 场景显示在半透明讲义后方" width="1600" height="881" loading="lazy" decoding="async">
         </figure>
         <figure class="wallpaper-shot" id="shot-mika">
-          <img src="./assets/editor-wallpaper.webp" alt="未花的 Spine 场景显示在数学题解后方" width="2523" height="1408" loading="lazy" decoding="async">
+          <img src="./assets/editor-wallpaper.webp?v=2" alt="未花的 Spine 场景显示在数学题解后方" width="1600" height="893" loading="lazy" decoding="async">
         </figure>
-        <p class="caption-2 gallery-credit">《蔚蓝档案》官方游戏 Spine 素材 · 编辑器实拍</p>
+        <p class="caption-2 gallery-credit" id="wallpaper-credit">背景素材来自《蔚蓝档案》官方游戏的 Spine 文件。截图展示这些背景在编辑器中的实际使用效果。</p>
       </div>
     </section>
 
@@ -294,8 +298,13 @@
         <p class="body-3">在浏览器中直接打开，或从发布页下载单文件 HTML 和 Windows 知乎助手。</p>
       </div>
       <div class="actions">
-        <a class="button button-md primary" href="./editor/index.html" data-open-editor>打开在线编辑器</a>
-        <a class="button button-md secondary" href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/releases/latest">查看下载选项</a>
+        <a class="button button-md primary" href="./editor/index.html" data-open-editor>
+          <img class="ui-icon" src="./assets/icons/pencil.svg" width="20" height="20" alt="">
+          <span>打开在线编辑器</span>
+        </a>
+        <a class="button button-md secondary" href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/releases/latest">
+          <img class="ui-icon" src="./assets/icons/download.svg" width="20" height="20" alt="">查看下载选项
+        </a>
       </div>
     </section>
   </main>
@@ -303,7 +312,9 @@
   <footer class="site-footer">
     <div class="shell footer-content">
       <span class="title-4">Dadealbit Markdown 编辑器</span>
-      <a class="caption-2" href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/issues">报告问题</a>
+      <a class="caption-2" href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/issues/new/choose">反馈</a>
+      <a class="caption-2" href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/discussions">讨论</a>
+      <a class="caption-2" href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor#许可">许可与商用联系</a>
     </div>
   </footer>
 </body>

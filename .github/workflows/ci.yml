@@ -1,0 +1,28 @@
+name: 官网检查
+
+on:
+  pull_request:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: 检查静态资源和脚本
+        run: |
+          for file in assets/*.js editor/sw.js plot/*.js plot/*.mjs scripts/*.mjs; do
+            node --check "$file"
+          done
+          node scripts/check-site.mjs

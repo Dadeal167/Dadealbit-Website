@@ -46,7 +46,6 @@ function animateHero() {
     { color: "66, 211, 177", x: .77, y: .82, phase: 4.4 },
   ];
   const sceneColors = {
-    "preview-wallpaper": [.52, .24, .34],
     "preview-formulas": [.31, .55, .20],
     "preview-publication": [.31, .19, .55],
   };
@@ -177,15 +176,16 @@ revealOnScroll();
 animateHero();
 
 for (const link of document.querySelectorAll("[data-open-editor]")) {
-  const label = link.textContent;
+  const label = link.querySelector("span");
+  const idleText = label.textContent;
   link.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     link.setAttribute("aria-busy", "true");
-    link.textContent = "正在打开…";
+    label.textContent = "正在打开…";
   });
   window.addEventListener("pageshow", () => {
     if (!link.hasAttribute("aria-busy")) return;
     link.removeAttribute("aria-busy");
-    link.textContent = label;
+    label.textContent = idleText;
   });
 }
