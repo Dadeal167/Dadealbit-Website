@@ -10,9 +10,9 @@
   <meta property="og:description" content="写公式、整理笔记、排出讲义。打开浏览器即可开始。">
   <meta property="og:image" content="https://dadealbit.xyz/assets/editor-writing-preview.png">
   <link rel="icon" href="./assets/mark.webp" type="image/webp" sizes="100x100">
-  <link rel="stylesheet" href="./assets/site.css?v=11">
+  <link rel="stylesheet" href="./assets/site.css?v=12">
   <script src="./assets/pointer.js" defer></script>
-  <script src="./assets/site.js?v=7" defer></script>
+  <script src="./assets/site.js?v=8" defer></script>
   <title>Dadealbit Markdown 编辑器</title>
 </head>
 <body>
@@ -53,7 +53,7 @@
           </div>
         </div>
 
-        <div class="preview-shell">
+        <div class="preview-shell" data-edge-glow>
           <section class="preview" aria-label="编辑器功能演示">
             <canvas class="hero-motion" aria-hidden="true"></canvas>
             <a class="preview-media" href="./assets/editor-writing-preview.png" target="_blank" rel="noopener"
@@ -112,7 +112,7 @@
           </div>
         </dl>
       </div>
-      <figure class="detail-media">
+      <figure class="detail-media" data-edge-glow>
         <img src="./assets/editor-formula.png" alt="公式编辑器左侧输入 LaTeX，右侧显示求和公式的排版预览" width="1560" height="1080" loading="lazy" decoding="async">
         <figcaption class="caption-2">公式输入、符号面板与实时预览</figcaption>
       </figure>
@@ -142,7 +142,7 @@
             </div>
           </dl>
         </div>
-        <figure class="detail-media">
+        <figure class="detail-media" data-edge-glow>
           <img src="./assets/editor-preview.png" alt="本地工作区用公式 x^2-4x+3 找到了两篇 Markdown 讲义" width="1500" height="950" loading="lazy" decoding="async">
           <figcaption class="caption-2">在多篇讲义里搜索同一个公式</figcaption>
         </figure>
@@ -152,27 +152,27 @@
     <section class="shell teaching" id="teaching" aria-labelledby="teaching-title" data-reveal>
       <h2 class="heading-3" id="teaching-title">备课、讲课和课后练习</h2>
       <dl class="teaching-features">
-        <div>
+        <div data-edge-glow>
           <dt class="title-3">拖动参数看图像变化</dt>
           <dd class="body-3">从「工具 → 插入交互函数图」把坐标图放进正文。拖动二次函数的参数滑块，可以实时观察开口、顶点和截距怎么变。</dd>
         </div>
-        <div>
+        <div data-edge-glow>
           <dt class="title-3">按空格逐步讲题</dt>
           <dd class="body-3">打开「板书讲课模式」，讲义按标题分页，按空格逐步显示。讲解时可以用红笔圈出关键步骤，也可以拖动支持的几何图中的自由点，观察连线和图形随之变化。</dd>
         </div>
-        <div>
+        <div data-edge-glow>
           <dt class="title-3">发一份能做题的离线讲义</dt>
           <dd class="body-3">插入填空后，在「保存」里选「导出交互讲义」。学生双击 HTML 就能拖动图像参数、逐层打开提示并检查答案，适合发到班级群里当随堂练习。</dd>
         </div>
-        <div>
+        <div data-edge-glow>
           <dt class="title-3">从例题整理复习卡和错题</dt>
           <dd class="body-3">「练习与错题本」可以把文档里的例题和填空整理成练习卷或复习卡。做错的题可加入错题本，到期复习时会在面板里显示提醒。</dd>
         </div>
-        <div>
+        <div data-edge-glow>
           <dt class="title-3">改参数，生成不同试卷</dt>
           <dd class="body-3">在「参数化出题」中给题目设置数字列表或范围，题干、解题步骤、答案和配图可按参数生成。可以把 A、B、C 卷和各自的教师答案一起导出为 ZIP。</dd>
         </div>
-        <div>
+        <div data-edge-glow>
           <dt class="title-3">自动计算带单位的式子</dt>
           <dd class="body-3">插入单位计算块，写下质量 <code>2 kg</code> 和加速度 <code>3.5 m/s²</code>，就能得到 <code>7 N</code>。改动前面的数据时，后续结果会更新，量纲不符时会显示提示。</dd>
         </div>
@@ -194,7 +194,7 @@
           </div>
         </dl>
       </div>
-      <div class="detail-media pink-media wallpaper-gallery" role="group" aria-label="动态壁纸截图" aria-describedby="wallpaper-credit">
+      <div class="detail-media pink-media wallpaper-gallery" role="group" aria-label="动态壁纸截图" aria-describedby="wallpaper-credit" data-edge-glow>
         <input type="radio" name="wallpaper-screenshot" id="gallery-swimsuit" aria-controls="shot-swimsuit" checked>
         <input type="radio" name="wallpaper-screenshot" id="gallery-mika" aria-controls="shot-mika">
         <div class="gallery-options">
@@ -230,13 +230,13 @@
           </div>
         </dl>
       </div>
-      <figure class="detail-media mint-media">
+      <figure class="detail-media mint-media" data-edge-glow>
         <img src="./assets/export-preflight.png" alt="PDF 导出前检查发现失效的公式引用，并提供定位按钮" width="990" height="411" loading="lazy" decoding="async">
         <figcaption class="caption-2">导出 PDF 前定位失效的公式引用</figcaption>
       </figure>
     </section>
 
-    <aside class="shell publishing-note" aria-labelledby="zhihu-title" data-reveal>
+    <aside class="shell publishing-note" aria-labelledby="zhihu-title" data-reveal data-edge-glow>
       <h2 class="heading-5" id="zhihu-title">继续在知乎编辑</h2>
       <p class="body-3">如果这篇题解还想发到知乎，可以把「知乎用 .md」导入文章编辑器。Windows 用户也可以用知乎助手先存草稿，再去知乎检查公式、表格和配图。</p>
     </aside>
@@ -245,16 +245,16 @@
       <div class="shell guide" data-reveal>
         <h2 class="heading-3" id="quickstart-title">从手边的一篇笔记开始</h2>
         <ol class="guide-steps">
-          <li>
+          <li data-edge-glow>
             <h3 class="title-2">打开编辑器</h3>
             <p class="body-3">可以直接进入在线版，也可以在发布页下载单文件 HTML，用 Edge 或 Chrome 双击打开，离线写作。</p>
             <a class="title-4" href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/releases/latest">下载单文件 HTML</a>
           </li>
-          <li>
+          <li data-edge-glow>
             <h3 class="title-2">新建或打开文档</h3>
             <p class="body-3">通过「文档」新建草稿，或通过「打开」导入 .md 文件。写推导时，从工具栏的「公式」插入行内或行间公式。</p>
           </li>
-          <li>
+          <li data-edge-glow>
             <h3 class="title-2">保存原稿与备份</h3>
             <p class="body-3">点「保存 .md」保留可独立打开的文件。需要转移多篇草稿时，从「文档」菜单导出整库备份。</p>
             <a class="title-4" href="#migration">查看草稿迁移步骤</a>
@@ -307,7 +307,7 @@
       </div>
     </section>
 
-    <section class="shell next-steps" aria-labelledby="start-title" data-reveal>
+    <section class="shell next-steps" aria-labelledby="start-title" data-reveal data-edge-glow>
       <div>
         <h2 class="heading-3" id="start-title">开始写作</h2>
         <p class="body-3">在浏览器中直接打开，或从发布页下载单文件 HTML 和 Windows 知乎助手。</p>

@@ -157,8 +157,63 @@ function animateHero() {
   resize();
 }
 
+function enableEdgeGlow() {
+  if (!CSS.supports("mask-composite", "exclude")) return;
+
+  const main = document.querySelector("main");
+  let activeCard = null;
+  for (const card of main.querySelectorAll("[data-edge-glow]")) {
+    const glow = document.createElement("span");
+    glow.className = "edge-glow";
+    glow.setAttribute("aria-hidden", "true");
+    const container = card.parentElement.matches(".teaching-features") ? card.firstElementChild : card;
+    container.prepend(glow);
+  }
+
+  function clearGlow() {
+    activeCard?.style.removeProperty("--edge-glow-opacity");
+    activeCard = null;
+  }
+
+  main.addEventListener("pointermove", (event) => {
+    const card = event.target.closest("[data-edge-glow]");
+    if (card !== activeCard) clearGlow();
+    if (!card || !finePointer.matches || motionPreference.matches ||
+      document.documentElement.classList.contains("motion-paused") ||
+      (event.pointerType !== "mouse" && event.pointerType !== "pen")) {
+      clearGlow();
+      return;
+    }
+
+    const bounds = card.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    const distance = Math.min(x, y, bounds.width - x, bounds.height - y);
+    const band = Math.min(72, Math.min(bounds.width, bounds.height) * .35);
+    const strength = Math.max(0, 1 - Math.max(0, distance - 5) / Math.max(1, band - 5));
+    const peak = card.classList.contains("preview-shell") ? 1 : .66;
+    const opacity = peak * strength * strength * (3 - 2 * strength);
+
+    if (strength > 0) {
+      card.style.setProperty("--edge-glow-x", `${x}px`);
+      card.style.setProperty("--edge-glow-y", `${y}px`);
+    }
+    card.style.setProperty("--edge-glow-opacity", opacity);
+    activeCard = card;
+  }, { passive: true });
+
+  main.addEventListener("pointerleave", clearGlow);
+  main.addEventListener("pointercancel", clearGlow);
+  window.addEventListener("blur", clearGlow);
+  window.addEventListener("scroll", clearGlow, { passive: true });
+  motionPreference.addEventListener("change", clearGlow);
+  finePointer.addEventListener("change", clearGlow);
+  document.querySelector("[data-motion-toggle]")?.addEventListener("click", clearGlow);
+}
+
 revealOnScroll();
 animateHero();
+enableEdgeGlow();
 
 for (const link of document.querySelectorAll("[data-open-editor]")) {
   const label = link.querySelector("span");

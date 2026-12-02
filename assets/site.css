@@ -210,7 +210,7 @@ button { font-family: inherit; cursor: pointer; }
 }
 .secondary:hover { background-color: var(--accent-light); }
 
-.preview-shell { min-width: 0; }
+.preview-shell { min-width: 0; border-radius: 1.5rem; }
 .preview {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -220,13 +220,40 @@ button { font-family: inherit; cursor: pointer; }
   overflow: clip;
   padding: clamp(.375rem, 1.1vw, 1rem);
   border: 1px solid rgb(255 255 255 / 80%);
-  border-radius: 1.5rem;
+  border-radius: inherit;
   background:
     linear-gradient(145deg, rgb(255 255 255 / 74%), transparent 24%, transparent 72%, rgb(255 255 255 / 40%)),
     radial-gradient(ellipse at 6% 0%, var(--blush), transparent 64%),
     radial-gradient(ellipse at 100% 100%, var(--periwinkle), transparent 58%),
     var(--lilac);
   box-shadow: var(--glass-rim), 0 .8rem 2.75rem rgb(var(--shadow-ink) / 20%);
+}
+[data-edge-glow] { position: relative; }
+.edge-glow {
+  position: absolute;
+  z-index: 1;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--edge-glow-opacity, 0);
+  filter: drop-shadow(0 0 4px #8077ee) drop-shadow(0 0 9px #8eb7ff);
+  transition: opacity 180ms var(--ease-out);
+}
+.preview-shell > .edge-glow { inset: 0; }
+.edge-glow::before {
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  background: radial-gradient(circle 112px at var(--edge-glow-x, 50%) var(--edge-glow-y, 50%),
+    #fff 12%, #dce4ff 34%, #9e96fa 66%, transparent);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  content: "";
+}
+.motion-paused .edge-glow { visibility: hidden; }
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .edge-glow { display: none; }
 }
 .wallpaper-gallery > input {
   position: absolute;
