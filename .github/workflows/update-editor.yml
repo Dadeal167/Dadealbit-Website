@@ -112,6 +112,9 @@ jobs:
         with:
           ref: ${{ needs.build.outputs.source }}
           persist-credentials: false
+      - name: 记录当前在线编辑器版本
+        id: previous
+        run: echo "release=$(node scripts/check-site.mjs)" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: website-editor
@@ -121,12 +124,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.build.outputs.tag }}
           RELEASE_ID: ${{ needs.build.outputs.release }}
+          PREVIOUS_RELEASE: ${{ steps.previous.outputs.release }}
         run: |
           current=$(gh api repos/Dadeal167/Dadeal.bit-Markdown-Editor/releases/latest --jq .tag_name)
           if [[ "$current" != "$RELEASE_TAG" ]]; then
             echo "::notice::$RELEASE_TAG 已被 $current 取代，本次构建不发布。"
             exit 0
           fi
+          node scripts/prune-editor-releases.mjs "$RELEASE_ID" "$PREVIOUS_RELEASE"
+          node scripts/check-site.mjs
           gh auth setup-git
           git add -- editor/
           if ! git diff --cached --quiet; then

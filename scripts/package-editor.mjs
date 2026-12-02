@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { renderEditorShell, renderEditorWorker } from './package-editor-startup.mjs'
+import { activeRelease, pruneEditorReleases } from './prune-editor-releases.mjs'
 
 const [, , inputPath, version] = process.argv
 if (!inputPath || !/^\d+\.\d+\.\d+$/.test(version ?? '')) {
@@ -11,6 +12,7 @@ if (!inputPath || !/^\d+\.\d+\.\d+$/.test(version ?? '')) {
 
 const input = resolve(inputPath)
 const output = fileURLToPath(new URL('../editor/', import.meta.url))
+const previous = await activeRelease(output)
 const html = await readFile(join(input, 'index.html'), 'utf8')
 const manifestSource = await readFile(join(input, '.vite', 'manifest.json'), 'utf8')
 const manifest = JSON.parse(manifestSource)
@@ -78,5 +80,6 @@ await Promise.all(files.map(file => copyFile(sourceFor(file), join(releaseRoot, 
 await writeFile(join(output, offlineShell), shell)
 await writeFile(join(output, 'sw.js'), worker)
 await writeFile(join(output, 'index.html'), shell)
+await pruneEditorReleases(output, release, previous)
 
 console.log(`Packaged online editor ${release}: ${coreFiles.size} core files, ${files.length} total assets`)

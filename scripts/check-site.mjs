@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, readdir, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { relative, sep } from 'node:path'
 
@@ -11,14 +11,14 @@ assert.ok(release, 'Missing active editor release in editor/sw.js')
 
 const live = 'editor/index.html'
 const offline = `editor/shell-${release}.html`
-const files = ['index.html', live, offline, 'plot/index.html']
+const files = ['index.html', live, offline, 'plot/index.html', '404.html']
 const localAttributes = /<(?:a|img|script|link|source)\b[^>]*?\s(?:src|href)=(["'])([^"'<>]+)\1/giu
 for (const filename of files) {
   const source = new URL(filename, root)
   const html = await readFile(source, 'utf8')
   for (const [, , value] of html.matchAll(localAttributes)) {
     if (value.startsWith('#') || /^([a-z][a-z\d+.-]*:|\/\/)/i.test(value)) continue
-    const target = fileURLToPath(new URL(value, source))
+    const target = fileURLToPath(value.startsWith('/') ? new URL(value.slice(1), root) : new URL(value, source))
     const path = relative(fileURLToPath(root), target)
     assert.ok(path !== '..' && !path.startsWith('..' + sep), `${filename}: path outside site: ${value}`)
     const item = await stat(target).catch(() => null)
@@ -30,4 +30,15 @@ const liveHtml = await readFile(new URL(live, root))
 assert.ok(liveHtml.equals(await readFile(new URL(offline, root))), 'Live and offline editor shells differ')
 assert.ok(liveHtml.includes(`./releases/${release}/assets/`), 'Editor shell points at a different release')
 await stat(new URL(`editor/releases/${release}/LICENSE`, root))
+const retained = (await readdir(new URL('editor/releases/', root), { withFileTypes: true }))
+  .filter(entry => entry.isDirectory())
+assert.ok(retained.length <= 2, 'The site should retain at most two online editor releases')
+for (const entry of retained) await stat(new URL(`editor/shell-${entry.name}.html`, root))
+const sitemap = await readFile(new URL('sitemap.xml', root), 'utf8')
+assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]),
+  ['https://dadealbit.xyz/', 'https://dadealbit.xyz/editor/', 'https://dadealbit.xyz/plot/'])
+for (const [filename, path] of [['index.html', ''], ['plot/index.html', 'plot/']]) {
+  const html = await readFile(new URL(filename, root), 'utf8')
+  assert.ok(html.includes(`rel="canonical" href="https://dadealbit.xyz/${path}"`), `Missing canonical URL for ${filename}`)
+}
 console.log(release)

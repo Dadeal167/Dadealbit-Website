@@ -7,6 +7,7 @@ export function renderEditorShell(html, releasePath, files) {
     .replace(/<script\s+type="module"(?=[\s>])/i, '<script data-editor-entry type="module"')
     .replace(/<link\s+rel="icon"\s+href="data:,"\s*\/?>/i, `<link rel="icon" href="${appIcon}" type="image/png">`)
     .replace('</head>', () => `<link rel="manifest" href="./${releasePath}manifest.webmanifest">
+  <link rel="canonical" href="https://dadealbit.xyz/editor/">
   <link rel="apple-touch-icon" href="${appIcon}">
   <meta name="theme-color" content="#f3f7ff">
 </head>`)
