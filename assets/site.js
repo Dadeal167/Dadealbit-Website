@@ -197,6 +197,8 @@ function enableEdgeGlow() {
     if (strength > 0) {
       card.style.setProperty("--edge-glow-x", `${x}px`);
       card.style.setProperty("--edge-glow-y", `${y}px`);
+      const balance = Math.min(100, Math.max(0, x / bounds.width * 100));
+      card.style.setProperty("--edge-glow-balance", `${balance}%`);
     }
     card.style.setProperty("--edge-glow-opacity", opacity);
     activeCard = card;

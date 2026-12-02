@@ -230,13 +230,15 @@ button { font-family: inherit; cursor: pointer; }
 }
 [data-edge-glow] { position: relative; }
 .edge-glow {
+  --edge-glow-tint: color-mix(in oklab, #e26fa8, #528de9 var(--edge-glow-balance, 50%));
   position: absolute;
   z-index: 1;
   inset: -1px;
   border-radius: inherit;
   pointer-events: none;
   opacity: var(--edge-glow-opacity, 0);
-  filter: drop-shadow(0 0 4px #8077ee) drop-shadow(0 0 9px #8eb7ff);
+  filter: drop-shadow(0 0 4px var(--edge-glow-tint))
+    drop-shadow(0 0 9px color-mix(in srgb, var(--edge-glow-tint) 48%, transparent));
   transition: opacity 180ms var(--ease-out);
 }
 .preview-shell > .edge-glow { inset: 0; }
@@ -246,7 +248,8 @@ button { font-family: inherit; cursor: pointer; }
   padding: 2px;
   border-radius: inherit;
   background: radial-gradient(circle 112px at var(--edge-glow-x, 50%) var(--edge-glow-y, 50%),
-    #fff 12%, #dce4ff 34%, #9e96fa 66%, transparent);
+    #fff 12%, color-mix(in srgb, var(--edge-glow-tint) 38%, white) 34%,
+    var(--edge-glow-tint) 66%, transparent);
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
   content: "";
