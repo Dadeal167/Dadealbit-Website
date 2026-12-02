@@ -8,11 +8,11 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="Dadealbit Markdown 编辑器">
   <meta property="og:description" content="写公式、整理笔记、排出讲义。打开浏览器即可开始。">
-  <meta property="og:image" content="https://dadealbit.xyz/assets/hero-formulas.png">
+  <meta property="og:image" content="https://dadealbit.xyz/assets/editor-writing-preview.png">
   <link rel="icon" href="./assets/mark.webp" type="image/webp" sizes="100x100">
-  <link rel="stylesheet" href="./assets/site.css?v=10">
+  <link rel="stylesheet" href="./assets/site.css?v=11">
   <script src="./assets/pointer.js" defer></script>
-  <script src="./assets/site.js?v=6" defer></script>
+  <script src="./assets/site.js?v=7" defer></script>
   <title>Dadealbit Markdown 编辑器</title>
 </head>
 <body>
@@ -56,55 +56,15 @@
         <div class="preview-shell">
           <section class="preview" aria-label="编辑器功能演示">
             <canvas class="hero-motion" aria-hidden="true"></canvas>
-            <input type="radio" name="editor-preview" id="preview-formulas" aria-controls="formulas-demo" checked>
-            <input type="radio" name="editor-preview" id="preview-publication" aria-controls="publication-demo">
-            <div class="preview-tabs" aria-label="演示内容">
-              <label class="title-4" for="preview-formulas">
-                <img class="ui-icon" src="./assets/icons/sigma.svg" width="20" height="20" alt="">
-                <span>公式与讲义</span>
-              </label>
-              <label class="title-4" for="preview-publication">
-                <img class="ui-icon" src="./assets/icons/file-text.svg" width="20" height="20" alt="">
-                <span>Word / PDF</span>
-              </label>
-            </div>
-            <div class="preview-panels">
-              <article class="preview-panel formulas-demo" id="formulas-demo" aria-labelledby="formula-title">
-                <div class="preview-media">
-                  <img src="./assets/hero-formulas.png" alt="二次函数讲义的正文，包含配方法公式、例题和顶点计算" width="1116" height="729" fetchpriority="high">
-                </div>
-                <div class="preview-copy">
-                  <h2 class="heading-5" id="formula-title">点符号，在正文里看公式</h2>
-                  <p class="caption-2">输入行内、行间公式，在长文里编号和交叉引用。</p>
-                  <a class="preview-original caption-2" href="./assets/hero-formulas.png" target="_blank" rel="noopener" aria-label="查看公式与讲义的原图（在新标签页打开）">查看原图 <span aria-hidden="true">↗</span></a>
-                </div>
-              </article>
-              <article class="preview-panel publication-demo" id="publication-demo" aria-labelledby="publication-title">
-                <div class="preview-media">
-                  <img src="./assets/hero-publication.png" alt="Word 与 PDF 排版窗口，显示模板选项、纸张、页边距和页眉页脚" width="1116" height="756" loading="lazy">
-                </div>
-                <div class="preview-copy">
-                  <h2 class="heading-5" id="publication-title">一份讲义，导出多个版本</h2>
-                  <p class="caption-2">设置纸张和分页，导出 Word、PDF、学生版或教师版。</p>
-                  <a class="preview-original caption-2" href="./assets/hero-publication.png" target="_blank" rel="noopener" aria-label="查看 Word 与 PDF 排版的原图（在新标签页打开）">查看原图 <span aria-hidden="true">↗</span></a>
-                </div>
-              </article>
-            </div>
-            <div class="preview-actions">
-              <button class="preview-control" type="button" data-preview-expand aria-haspopup="dialog" aria-controls="feature-preview-dialog" hidden>展开演示
-                <span aria-hidden="true">↗</span>
-              </button>
-            </div>
+            <a class="preview-media" href="./assets/editor-writing-preview.png" target="_blank" rel="noopener"
+              aria-label="查看数学题解编辑器截图原图，在新标签页打开">
+              <img src="./assets/editor-writing-preview.png" alt="编辑器中的数学题解，行内公式与中文正文同排，引用段落带有左侧引线"
+                width="2549" height="1403" fetchpriority="high">
+            </a>
           </section>
         </div>
       </div>
     </section>
-
-    <dialog class="preview-dialog" id="feature-preview-dialog" aria-label="编辑器功能演示" data-preview-dialog>
-      <div class="preview-dialog-bar">
-        <button class="preview-control" type="button" data-preview-close autofocus>收起演示</button>
-      </div>
-    </dialog>
 
     <section class="shell overview" id="features" aria-labelledby="features-title" data-reveal>
       <div>
@@ -118,6 +78,9 @@
         <a class="title-4" href="#workspace">
           <img class="ui-icon" src="./assets/icons/folder-open.svg" width="20" height="20" alt="">本地工作区
         </a>
+        <a class="title-4" href="#teaching">
+          <img class="ui-icon" src="./assets/icons/book-open.svg" width="20" height="20" alt="">教学与练习
+        </a>
         <a class="title-4" href="#wallpapers">
           <img class="ui-icon" src="./assets/icons/image-sparkle.svg" width="20" height="20" alt="">动态壁纸
         </a>
@@ -126,9 +89,6 @@
         </a>
         <a class="title-4" href="#quickstart">
           <img class="ui-icon" src="./assets/icons/book-open.svg" width="20" height="20" alt="">快速上手
-        </a>
-        <a class="title-4" href="#faq">
-          <img class="ui-icon" src="./assets/icons/circle-help.svg" width="20" height="20" alt="">常见问题
         </a>
       </nav>
     </section>
@@ -143,8 +103,12 @@
             <dd class="body-3">点开已有公式，就能在行内和行间切换。导入旧讲义时，编辑器也会尝试修复常见的公式写法。</dd>
           </div>
           <div>
+            <dt class="title-3">用中文输入公式，写完检查推导</dt>
+            <dd class="body-3">在公式弹窗输入「从 0 到 1 对 x 平方积分」，就能预览并插入 LaTeX。多项式展开出错时，例如把 <code>(x+1)²</code> 写成 <code>x²+x+1</code>，相应的推导会标出核对提示。</dd>
+          </div>
+          <div>
             <dt class="title-3">把推导接到后面的章节</dt>
-            <dd class="body-3">给公式、图片和表格编号后，可以在正文引用。长讲义也能用同一套 LaTeX 宏、脚注和参考文献。</dd>
+            <dd class="body-3">给公式、图片和表格编号后，可以在正文引用。长讲义也能使用 LaTeX 宏、脚注和参考文献。「知识依赖」会列出引用的定义和定理，方便核对引用顺序和循环。</dd>
           </div>
         </dl>
       </div>
@@ -161,12 +125,20 @@
           <p class="body-3">想起以前写过一个解法，只记得其中一条算式？在本地工作区打开笔记文件夹，输入公式或正文里的词，就能找到对应的文档和位置。</p>
           <dl class="detail-list">
             <div>
+              <dt class="title-3">用等价式找题解</dt>
+              <dd class="body-3">搜 <code>x²−4x+3</code>，也能定位到写成 <code>(x−1)(x−3)</code> 的那篇讲义。工作区会一起匹配多项式的展开形式与因式分解形式。</dd>
+            </div>
+            <div>
               <dt class="title-3">翻章节，或回到上一稿</dt>
               <dd class="body-3">用大纲跳到某一节，在标签页间对照两篇草稿。改过一轮以后，还可以打开版本记录查看差异或恢复。</dd>
             </div>
             <div>
               <dt class="title-3">让配图跟着原稿走</dt>
               <dd class="body-3">导入笔记时可以一起读取素材文件夹，图片路径断了也可以重新匹配。分享时打包为 ZIP，图片和 GIF 会随原稿带走。</dd>
+            </div>
+            <div>
+              <dt class="title-3">把试算留在草稿纸上</dt>
+              <dd class="body-3">从「工具」打开侧边草稿纸，用鼠标或触屏写下试算。手绘内容随当前浏览器里的草稿保存，正文可单独导出。</dd>
             </div>
           </dl>
         </div>
@@ -175,6 +147,36 @@
           <figcaption class="caption-2">在多篇讲义里搜索同一个公式</figcaption>
         </figure>
       </div>
+    </section>
+
+    <section class="shell teaching" id="teaching" aria-labelledby="teaching-title" data-reveal>
+      <h2 class="heading-3" id="teaching-title">备课、讲课和课后练习</h2>
+      <dl class="teaching-features">
+        <div>
+          <dt class="title-3">拖动参数看图像变化</dt>
+          <dd class="body-3">从「工具 → 插入交互函数图」把坐标图放进正文。拖动二次函数的参数滑块，可以实时观察开口、顶点和截距怎么变。</dd>
+        </div>
+        <div>
+          <dt class="title-3">按空格逐步讲题</dt>
+          <dd class="body-3">打开「板书讲课模式」，讲义按标题分页，按空格逐步显示。讲解时可以用红笔圈出关键步骤，也可以拖动支持的几何图中的自由点，观察连线和图形随之变化。</dd>
+        </div>
+        <div>
+          <dt class="title-3">发一份能做题的离线讲义</dt>
+          <dd class="body-3">插入填空后，在「保存」里选「导出交互讲义」。学生双击 HTML 就能拖动图像参数、逐层打开提示并检查答案，适合发到班级群里当随堂练习。</dd>
+        </div>
+        <div>
+          <dt class="title-3">从例题整理复习卡和错题</dt>
+          <dd class="body-3">「练习与错题本」可以把文档里的例题和填空整理成练习卷或复习卡。做错的题可加入错题本，到期复习时会在面板里显示提醒。</dd>
+        </div>
+        <div>
+          <dt class="title-3">改参数，生成不同试卷</dt>
+          <dd class="body-3">在「参数化出题」中给题目设置数字列表或范围，题干、解题步骤、答案和配图可按参数生成。可以把 A、B、C 卷和各自的教师答案一起导出为 ZIP。</dd>
+        </div>
+        <div>
+          <dt class="title-3">自动计算带单位的式子</dt>
+          <dd class="body-3">插入单位计算块，写下质量 <code>2 kg</code> 和加速度 <code>3.5 m/s²</code>，就能得到 <code>7 N</code>。改动前面的数据时，后续结果会更新，量纲不符时会显示提示。</dd>
+        </div>
+      </dl>
     </section>
 
     <section class="shell detail-section" id="wallpapers" aria-labelledby="wallpapers-title" data-reveal>

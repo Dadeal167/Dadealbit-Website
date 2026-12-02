@@ -41,16 +41,10 @@ function animateHero() {
   const toggle = document.querySelector("[data-motion-toggle]");
   const preview = canvas.closest(".preview");
   const lights = [
-    { color: "142, 183, 255", x: .70, y: .34, phase: .2 },
-    { color: "255, 227, 232", x: .14, y: .76, phase: 2.0 },
-    { color: "231, 214, 255", x: .77, y: .82, phase: 4.4 },
+    { color: "142, 183, 255", x: .70, y: .34, phase: .2, opacity: .31 },
+    { color: "255, 227, 232", x: .14, y: .76, phase: 2.0, opacity: .55 },
+    { color: "231, 214, 255", x: .77, y: .82, phase: 4.4, opacity: .20 },
   ];
-  const sceneColors = {
-    "preview-formulas": [.31, .55, .20],
-    "preview-publication": [.31, .19, .55],
-  };
-  let targetColors = sceneColors[preview.querySelector("input:checked").id];
-  let lightOpacity = [...targetColors];
   let width = 0;
   let height = 0;
   let directionX = 0;
@@ -65,7 +59,7 @@ function animateHero() {
 
   function draw() {
     context.clearRect(0, 0, width, height);
-    lights.forEach(({ color, x, y, phase }, index) => {
+    lights.forEach(({ color, x, y, phase, opacity }) => {
       const time = elapsed * .42 + phase;
       const centerX = width * (x + Math.sin(time) * .17 + tiltX * .075);
       const centerY = height * (y + Math.cos(time * .8) * .27 + tiltY * .09);
@@ -73,8 +67,8 @@ function animateHero() {
       context.translate(centerX, centerY);
       context.scale(width * (.53 + Math.sin(time) * .09), height * .80);
       const light = context.createRadialGradient(0, 0, .08, 0, 0, 1);
-      light.addColorStop(0, `rgba(${color}, ${lightOpacity[index]})`);
-      light.addColorStop(.55, `rgba(${color}, ${lightOpacity[index] * .55})`);
+      light.addColorStop(0, `rgba(${color}, ${opacity})`);
+      light.addColorStop(.55, `rgba(${color}, ${opacity * .55})`);
       light.addColorStop(1, `rgba(${color}, 0)`);
       context.fillStyle = light;
       context.fillRect(-1, -1, 2, 2);
@@ -98,7 +92,6 @@ function animateHero() {
       if (lastPaint !== null) elapsed += Math.min(50, time - lastPaint) / 1000;
       tiltX += (directionX - tiltX) * 0.16;
       tiltY += (directionY - tiltY) * 0.16;
-      lightOpacity = lightOpacity.map((value, index) => value + (targetColors[index] - value) * .12);
       draw();
       lastPaint = time;
     }
@@ -137,14 +130,6 @@ function animateHero() {
     schedule();
   }
 
-  preview.addEventListener("change", (event) => {
-    if (!sceneColors[event.target.id]) return;
-    targetColors = sceneColors[event.target.id];
-    if (paused || motionPreference.matches) {
-      lightOpacity = [...targetColors];
-      draw();
-    }
-  });
   preview.addEventListener("pointermove", (event) => {
     if (event.pointerType !== "mouse" || !canAnimate()) return;
     const bounds = preview.getBoundingClientRect();
@@ -172,71 +157,8 @@ function animateHero() {
   resize();
 }
 
-function enablePreviewExpansion() {
-  const shell = document.querySelector(".preview-shell");
-  const preview = shell?.querySelector(".preview");
-  const dialog = document.querySelector("[data-preview-dialog]");
-  const expand = preview?.querySelector("[data-preview-expand]");
-  const close = dialog?.querySelector("[data-preview-close]");
-  if (!preview || !expand || !close || typeof dialog.showModal !== "function") return;
-
-  let moveAnimation;
-  function animateMove(previous, duration) {
-    if (motionPreference.matches || document.documentElement.classList.contains("motion-paused") ||
-        typeof preview.animate !== "function") return;
-    const current = preview.getBoundingClientRect();
-    if (!current.width || !current.height || !previous.width || !previous.height) return;
-    const x = previous.left - current.left;
-    const y = previous.top - current.top;
-    const scaleX = previous.width / current.width;
-    const scaleY = previous.height / current.height;
-    moveAnimation = preview.animate([
-      { transformOrigin: "top left", transform: `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})` },
-      { transformOrigin: "top left", transform: "none" },
-    ], { duration, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
-  }
-
-  function openPreview() {
-    if (dialog.open) return;
-    const previous = preview.getBoundingClientRect();
-    moveAnimation?.cancel();
-    shell.style.minHeight = `${previous.height}px`;
-    expand.hidden = true;
-    dialog.append(preview);
-    dialog.showModal();
-    animateMove(previous, 440);
-  }
-
-  function closePreview() {
-    if (!dialog.open) return;
-    const previous = preview.getBoundingClientRect();
-    moveAnimation?.cancel();
-    dialog.close();
-    shell.append(preview);
-    expand.hidden = false;
-    shell.style.minHeight = "";
-    animateMove(previous, 320);
-    expand.focus({ preventScroll: true });
-  }
-
-  expand.hidden = false;
-  expand.addEventListener("click", openPreview);
-  close.addEventListener("click", closePreview);
-  dialog.addEventListener("cancel", (event) => {
-    event.preventDefault();
-    closePreview();
-  });
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) closePreview();
-  });
-  motionPreference.addEventListener("change", () => {
-    if (motionPreference.matches) moveAnimation?.cancel();
-  });
-}
-
 revealOnScroll();
 animateHero();
-enablePreviewExpansion();
 
 for (const link of document.querySelectorAll("[data-open-editor]")) {
   const label = link.querySelector("span");
