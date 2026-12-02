@@ -41,9 +41,9 @@ function animateHero() {
   const toggle = document.querySelector("[data-motion-toggle]");
   const preview = canvas.closest(".preview");
   const lights = [
-    { color: "66, 130, 247", x: .70, y: .34, phase: .2 },
-    { color: "238, 128, 212", x: .14, y: .76, phase: 2.0 },
-    { color: "66, 211, 177", x: .77, y: .82, phase: 4.4 },
+    { color: "142, 183, 255", x: .70, y: .34, phase: .2 },
+    { color: "255, 227, 232", x: .14, y: .76, phase: 2.0 },
+    { color: "231, 214, 255", x: .77, y: .82, phase: 4.4 },
   ];
   const sceneColors = {
     "preview-formulas": [.31, .55, .20],
@@ -172,8 +172,71 @@ function animateHero() {
   resize();
 }
 
+function enablePreviewExpansion() {
+  const shell = document.querySelector(".preview-shell");
+  const preview = shell?.querySelector(".preview");
+  const dialog = document.querySelector("[data-preview-dialog]");
+  const expand = preview?.querySelector("[data-preview-expand]");
+  const close = dialog?.querySelector("[data-preview-close]");
+  if (!preview || !expand || !close || typeof dialog.showModal !== "function") return;
+
+  let moveAnimation;
+  function animateMove(previous, duration) {
+    if (motionPreference.matches || document.documentElement.classList.contains("motion-paused") ||
+        typeof preview.animate !== "function") return;
+    const current = preview.getBoundingClientRect();
+    if (!current.width || !current.height || !previous.width || !previous.height) return;
+    const x = previous.left - current.left;
+    const y = previous.top - current.top;
+    const scaleX = previous.width / current.width;
+    const scaleY = previous.height / current.height;
+    moveAnimation = preview.animate([
+      { transformOrigin: "top left", transform: `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})` },
+      { transformOrigin: "top left", transform: "none" },
+    ], { duration, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+  }
+
+  function openPreview() {
+    if (dialog.open) return;
+    const previous = preview.getBoundingClientRect();
+    moveAnimation?.cancel();
+    shell.style.minHeight = `${previous.height}px`;
+    expand.hidden = true;
+    dialog.append(preview);
+    dialog.showModal();
+    animateMove(previous, 440);
+  }
+
+  function closePreview() {
+    if (!dialog.open) return;
+    const previous = preview.getBoundingClientRect();
+    moveAnimation?.cancel();
+    dialog.close();
+    shell.append(preview);
+    expand.hidden = false;
+    shell.style.minHeight = "";
+    animateMove(previous, 320);
+    expand.focus({ preventScroll: true });
+  }
+
+  expand.hidden = false;
+  expand.addEventListener("click", openPreview);
+  close.addEventListener("click", closePreview);
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closePreview();
+  });
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) closePreview();
+  });
+  motionPreference.addEventListener("change", () => {
+    if (motionPreference.matches) moveAnimation?.cancel();
+  });
+}
+
 revealOnScroll();
 animateHero();
+enablePreviewExpansion();
 
 for (const link of document.querySelectorAll("[data-open-editor]")) {
   const label = link.querySelector("span");
