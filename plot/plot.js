@@ -20,10 +20,21 @@ const expressionPreview = $('#expression-preview')
 const expressionError = $('#expression-error')
 const storageKey = 'dadealbit-geometry-v2'
 const previousKey = 'dadealbit-coordinate-plot-v1'
+const embedded = window.parent !== window && new URLSearchParams(window.location.search).get('embed') === '1'
+const plotOrigin = window.location.origin
+const maxStateBytes = 256 * 1024
+const maxPreviewLength = 6 * 1024 * 1024
+const maxViewCenter = 1e12
+const stateEncoder = new TextEncoder()
+const savePlotButton = $('#save-plot')
 const colors = ['#3158d7', '#087662', '#a44087', '#a45719', '#5b55a1', '#24638c']
 const limit = 1_000_000
 const numeric = (n) => Number.isFinite(n) && Math.abs(n) <= limit
 const notify = (text = '') => { $('#plot-status').textContent = text }
+const emptyState = () => ({ objects: [], options: { ...defaults } })
+const validColor = (value) => typeof value === 'string' && /^#[a-f\d]{6}$/i.test(value)
+const fitsStateLimit = (text) => typeof text === 'string' && text.length <= maxStateBytes &&
+  stateEncoder.encode(text).byteLength <= maxStateBytes
 
 function initialState() {
   try {
@@ -59,11 +70,11 @@ function initialState() {
     }
     return { objects, options: { ...defaults } }
   } catch {
-    return { objects: [], options: { ...defaults } }
+    return emptyState()
   }
 }
 
-const loaded = initialState()
+const loaded = embedded ? emptyState() : initialState()
 let { objects, options } = loaded
 let nextId = Math.max(0, ...objects.map(({ id }) => id)) + 1
 let selected = null
@@ -73,11 +84,13 @@ let pending = []
 let cursor = null
 let gesture = null
 let view = null
+let initialView = loaded.savedView
 let size = { w: 1, h: 1, ratio: 1 }
 let renderables = []
 let resolveShape = geometryFor([])
 let draftExpression = null
 let previewFrame = 0
+let embeddedReady = false
 const past = []
 const future = []
 const formulas = new Map()
@@ -85,6 +98,7 @@ const lookup = (id) => objects.find((o) => o.id === id)
 const values = () => Object.fromEntries(objects.filter((o) => o.kind === 'parameter').map((o) => [o.name, o.value]))
 
 function save() {
+  if (embedded) return
   try { localStorage.setItem(storageKey, JSON.stringify({ objects, options, view })) } catch { /* 浏览器禁用存储时仍可导出。 */ }
 }
 
@@ -629,7 +643,7 @@ $('#expression-form').addEventListener('submit', (event) => {
     expressionInput.value = ''
     updateExpressionPreview()
     record(before)
-    if (kind === 'point') {
+    if (kind === 'point' && view) {
       const p = toScreen(view, size, fields)
       if (p.x < 20 || p.x > size.w - 20 || p.y < 20 || p.y > size.h - 20) fitView()
     }
@@ -725,7 +739,9 @@ function fitView() {
   const left = Math.min(...xs), right = Math.max(...xs), bottom = Math.min(...ys), top = Math.max(...ys)
   const sx = (size.w - 68) / Math.max(right - left, 1), sy = (size.h - 68) / Math.max(top - bottom, 1)
   const s = clamp(Math.min(sx, sy, freshView(size.w).sx * 1.8), minScale, maxScale)
-  view = { x: (left + right) / 2, y: (bottom + top) / 2, sx: s, sy: s }
+  const fitted = { x: (left + right) / 2, y: (bottom + top) / 2, sx: s, sy: s }
+  if (embedded && !validPlotView(fitted)) { notify('图形超出了可用的视图范围。'); return }
+  view = fitted
   draw()
   updateRanges()
 }
@@ -796,7 +812,10 @@ canvas.addEventListener('keydown', (event) => {
   event.preventDefault()
 })
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && pending.length) { pending = []; refreshGuide(); draw(); notify('已取消当前构造。') }
+  if (event.key === 'Escape') {
+    if (pending.length) { pending = []; refreshGuide(); draw(); notify('已取消当前构造。') }
+    else if (embedded && !gesture) window.parent.postMessage({ type: 'dadealbit:plot:cancel' }, plotOrigin)
+  }
   if (event.target instanceof Element && event.target.matches('input, textarea, select, [contenteditable]')) return
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault()
@@ -822,13 +841,18 @@ $('#zoom-in').addEventListener('click', () => zoom(1.25))
 $('#zoom-out').addEventListener('click', () => zoom(.8))
 $('#fit-view').addEventListener('click', fitView)
 $('#reset-view').addEventListener('click', resetView)
-$('#export-png').addEventListener('click', () => {
-  draw()
+
+function cleanPlotCanvas(ratio) {
   const target = document.createElement('canvas')
-  const ratio = 2
   target.width = Math.round(size.w * ratio)
   target.height = Math.round(size.h * ratio)
   paintScene(target.getContext('2d'), { ...size, ratio }, view, options, renderables, null)
+  return target
+}
+
+$('#export-png').addEventListener('click', () => {
+  draw()
+  const target = cleanPlotCanvas(2)
   target.toBlob((blob) => {
     if (!blob) { notify('无法导出 PNG，请重试。'); return }
     const url = URL.createObjectURL(blob)
@@ -841,6 +865,133 @@ $('#export-png').addEventListener('click', () => {
   }, 'image/png')
 })
 
+const objectFields = new Set(['id', 'kind', 'name', 'color', 'hidden', 'label', 'x', 'y', 'refs',
+  'value', 'interval', 'points', 'text', 'source', 'formula'])
+const boundedString = (value, length) => typeof value === 'string' && value.length <= length
+
+function validPlotObject(object, seen) {
+  if (!object || Object.keys(object).some((key) => !objectFields.has(key))) return false
+  const { id, kind, name, color, hidden, label, x, y, refs, value, interval, points, text, source, formula } = object
+  if (!Number.isSafeInteger(id) || id < 1 || id > 0x7fffffff || seen.has(id) || typeof kind !== 'string' ||
+      !boundedString(name, 40) || !name.trim() || !validColor(color)) return false
+  if ([hidden, label].some((flag) => flag !== undefined && typeof flag !== 'boolean') ||
+      [x, y].some((coordinate) => coordinate !== undefined && !numeric(coordinate)) ||
+      value !== undefined && !Number.isFinite(value)) return false
+  if (refs !== undefined && (!Array.isArray(refs) || refs.some((ref) => !seen.has(ref)))) return false
+  if (source !== undefined && !boundedString(source, 240) || formula !== undefined && !boundedString(formula, 2048) ||
+      text !== undefined && !boundedString(text, 90)) return false
+  const isFeature = kind === 'root' || kind === 'extremum'
+  if (interval !== undefined && (!isFeature || !Array.isArray(interval) || interval.length !== 2 ||
+      !interval.every(Number.isFinite) || interval[0] >= interval[1])) return false
+  if (points !== undefined && (kind !== 'ink' || !Array.isArray(points) || points.length < 2 ||
+      points.some((point) => !point || Object.keys(point).length !== 2 || !Number.isFinite(point.x) || !Number.isFinite(point.y)))) return false
+
+  if (kind === 'point') return !refs && numeric(x) && numeric(y)
+  if (kind === 'vertical') return !refs && numeric(x) && Boolean(source)
+  if (kind === 'parameter') return !refs && /^[a-df-wz]$/.test(name) && numeric(value)
+  if (kind === 'function') return !refs && Boolean(formula && source)
+  if (kind === 'ink') return !refs && Boolean(points)
+
+  const tool = Object.hasOwn(tools, kind) ? tools[kind] : null
+  if (!tool?.steps || kind === 'triangle' || !refs) return false
+  const required = isFeature || kind === 'onObject' ? 1 : tool.steps.length
+  if (tool.minimum ? refs.length < tool.minimum : refs.length !== required) return false
+  if (tool.value) return value >= tool.value[2] && value <= tool.value[3] && (kind !== 'regular' || Number.isInteger(value))
+  if (isFeature) return Boolean(interval) && Number.isSafeInteger(value) && value >= 0
+  if (kind === 'intersection') return value === 0 || value === 1
+  if (kind === 'tangent') return value === -1 || value === 1
+  if (kind === 'onObject') return Number.isFinite(value)
+  return kind !== 'text' || Boolean(text?.trim())
+}
+
+function validPlotView(view) {
+  return view && [view.x, view.y].every((number) => Number.isFinite(number) && Math.abs(number) <= maxViewCenter) &&
+    [view.sx, view.sy].every((scale) => Number.isFinite(scale) && scale >= minScale && scale <= maxScale)
+}
+
+function validPlotOption(key, value) {
+  if (typeof value !== typeof defaults[key]) return false
+  const control = viewOptions.elements[key]
+  if (control?.type === 'color') return validColor(value)
+  if (control?.type === 'select-one') return Array.from(control.options).some((option) => option.value === value)
+  if (control?.type === 'number') return Number.isFinite(value) && value >= 0 && value <= Number(control.max)
+  if (control?.type === 'text') return value.length <= control.maxLength
+  return true
+}
+
+function validatePlotState(state) {
+  if (state?.version !== 1 || !Array.isArray(state.objects) || !state.options || !validPlotView(state.view)) return null
+  const seen = new Set()
+  for (const object of state.objects) {
+    if (!validPlotObject(object, seen)) return null
+    seen.add(object.id)
+  }
+  const options = { ...defaults }
+  for (const key of Object.keys(options)) {
+    if (!validPlotOption(key, state.options[key])) return null
+    options[key] = state.options[key]
+  }
+
+  const resolve = modelGeometry(state.objects)
+  for (const { id, kind, refs } of state.objects) {
+    if (refs?.some((ref, index) => {
+      const shape = resolve(ref)
+      return shape && !acceptType(shape, tools[kind].accept?.[index] ?? 'point')
+    })) return null
+    resolve(id)
+  }
+  const { x, y, sx, sy } = state.view
+  return { version: 1, objects: state.objects, options, view: { x, y, sx, sy } }
+}
+
+function initializeEmbeddedPlot(event) {
+  if (event.origin !== plotOrigin || event.source !== window.parent || event.data?.type !== 'dadealbit:plot:init' || embeddedReady) return
+  const { state } = event.data
+  if (state !== null) {
+    let loadedPlot
+    try { if (fitsStateLimit(state)) loadedPlot = validatePlotState(JSON.parse(state)) } catch { /* 无效的图形数据。 */ }
+    if (!loadedPlot) { notify('图形数据无法读取，请关闭绘图窗口后重试。'); return }
+    objects = loadedPlot.objects
+    options = loadedPlot.options
+    initialView = loadedPlot.view
+    if (view) view = initialView
+    nextId = Math.max(0, ...objects.map(({ id }) => id)) + 1
+    savePlotButton.textContent = '更新图形'
+  }
+  selected = null
+  past.length = 0
+  future.length = 0
+  selectTool('select', 0)
+  refresh()
+  refreshSettings()
+  refreshHistory()
+  updateRanges()
+  embeddedReady = true
+  savePlotButton.disabled = !view
+}
+
+function saveEmbeddedPlot() {
+  if (!embeddedReady || !view || gesture) return
+  if (pending.length) { notify('请先完成或取消当前构造。'); return }
+  if (expressionInput.value.trim()) {
+    notify('请按 Enter 添加表达式，或清空输入框后继续。')
+    expressionInput.focus()
+    return
+  }
+  try {
+    const data = { version: 1, objects, options, view }
+    const state = JSON.stringify(data)
+    if (!fitsStateLimit(state)) { notify('图形数据过大，请减少绘图对象后重试。'); return }
+    if (!validatePlotState(data)) { notify('图形或视图超出了可保存的范围。'); return }
+    draw()
+    const ratio = Math.min(2, 1920 / Math.max(size.w, size.h))
+    let png = cleanPlotCanvas(ratio).toDataURL('image/png')
+    if (png.length > maxPreviewLength) png = cleanPlotCanvas(ratio / 2).toDataURL('image/png')
+    if (!png.startsWith('data:image/png;base64,') || png.length > maxPreviewLength) throw new Error('Invalid PNG preview')
+    window.parent.postMessage({ type: 'dadealbit:plot:save', state, png }, plotOrigin)
+  } catch { notify('无法生成图形预览，请重试。') }
+}
+
 new ResizeObserver(() => {
   const { width, height } = canvas.getBoundingClientRect()
   if (!width || !height) return
@@ -848,11 +999,12 @@ new ResizeObserver(() => {
   size = { w: width, h: height, ratio: Math.min(window.devicePixelRatio || 1, 3) }
   canvas.width = Math.round(width * size.ratio)
   canvas.height = Math.round(height * size.ratio)
-  if (first) view = loaded.savedView ?? freshView(width)
-  if (first && !loaded.savedView && objects.length && objects.some((object) => object.kind === 'point' &&
+  if (first) view = initialView ?? freshView(width)
+  if (first && !initialView && objects.length && objects.some((object) => object.kind === 'point' &&
       (Math.abs(object.x) * view.sx > width * .45 || Math.abs(object.y) * view.sy > height * .45))) fitView()
   else draw()
   updateRanges()
+  if (embeddedReady) savePlotButton.disabled = false
 }).observe(canvas)
 
 window.addEventListener('pagehide', save)
@@ -861,3 +1013,13 @@ selectTool('select')
 refreshList()
 refreshSettings()
 refreshHistory()
+
+if (embedded) {
+  $('.plot-identity .brand').hidden = true
+  $('.plot-editor').hidden = true
+  $('#export-png').hidden = true
+  savePlotButton.hidden = false
+  savePlotButton.addEventListener('click', saveEmbeddedPlot)
+  window.addEventListener('message', initializeEmbeddedPlot)
+  window.parent.postMessage({ type: 'dadealbit:plot:ready' }, plotOrigin)
+}
