@@ -132,9 +132,10 @@ jobs:
             exit 0
           fi
           node scripts/prune-editor-releases.mjs "$RELEASE_ID" "$PREVIOUS_RELEASE"
+          node scripts/update-editor-download.mjs "${RELEASE_TAG#v}"
           node scripts/check-site.mjs
           gh auth setup-git
-          git add -- editor/
+          git add -- editor/ index.html
           if ! git diff --cached --quiet; then
             git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \

@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { renderEditorShell, renderEditorWorker } from './package-editor-startup.mjs'
 import { activeRelease, pruneEditorReleases } from './prune-editor-releases.mjs'
+import { syncEditorDownload } from './update-editor-download.mjs'
 
 const [, , inputPath, version] = process.argv
 if (!inputPath || !/^\d+\.\d+\.\d+$/.test(version ?? '')) {
@@ -81,5 +82,6 @@ await writeFile(join(output, offlineShell), shell)
 await writeFile(join(output, 'sw.js'), worker)
 await writeFile(join(output, 'index.html'), shell)
 await pruneEditorReleases(output, release, previous)
+await syncEditorDownload(version)
 
 console.log(`Packaged online editor ${release}: ${coreFiles.size} core files, ${files.length} total assets`)
