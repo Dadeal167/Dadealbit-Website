@@ -1,9 +1,10 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const homepage = new URL('../index.html', import.meta.url)
 const downloadLink = /(<a\b[^>]*\sdata-editor-download\s+href=")[^"]+("[^>]*>)/g
+const mirrorLink = /(<a\b[^>]*\sdata-editor-download-mirror)(?: hidden| href="[^"]+" download)>/g
 
 export function editorDownloadUrl(version) {
   if (!/^\d+\.\d+\.\d+$/.test(version ?? '')) throw new Error('Expected an editor version such as 1.3.1')
@@ -16,9 +17,21 @@ export function renderEditorDownload(html, version) {
   return html.replace(downloadLink, `$1${href}$2`)
 }
 
-export async function syncEditorDownload(version) {
+export async function renderReleaseDownloads(html, release) {
+  const version = /^(\d+\.\d+\.\d+)-[a-f\d]{12}$/.exec(release)?.[1]
+  if (!version) throw new Error('Expected a versioned editor release ID')
+  const path = `./editor/releases/${release}/Dadealbit-Markdown-Editor-v${version}.zip`
+  const file = await stat(new URL(path, homepage)).catch(error => {
+    if (error.code !== 'ENOENT') throw error
+  })
+  if ([...html.matchAll(mirrorLink)].length !== 1) throw new Error('Expected one homepage link marked data-editor-download-mirror')
+  const attributes = file?.isFile() && file.size > 0 ? ` href="${path}" download` : ' hidden'
+  return renderEditorDownload(html, version).replace(mirrorLink, `$1${attributes}>`)
+}
+
+export async function syncEditorDownload(release) {
   const html = await readFile(homepage, 'utf8')
-  const updated = renderEditorDownload(html, version)
+  const updated = await renderReleaseDownloads(html, release)
   if (html !== updated) await writeFile(homepage, updated)
 }
 

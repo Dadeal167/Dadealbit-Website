@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { relative, sep } from 'node:path'
-import { renderEditorDownload } from './update-editor-download.mjs'
+import { renderReleaseDownloads } from './update-editor-download.mjs'
 
 const root = new URL('../', import.meta.url)
 const offlineShell = /^const shellUrl = localUrl\("shell-(\d+\.\d+\.\d+-[a-f\d]{12})\.html"\);$/m
@@ -10,7 +10,7 @@ const worker = await readFile(new URL('editor/sw.js', root), 'utf8')
 const release = offlineShell.exec(worker)?.[1]
 assert.ok(release, 'Missing active editor release in editor/sw.js')
 const homepage = await readFile(new URL('index.html', root), 'utf8')
-assert.ok(homepage === renderEditorDownload(homepage, release.split('-')[0]), 'Homepage download version differs from the online editor')
+assert.ok(homepage === await renderReleaseDownloads(homepage, release), 'Homepage download links differ from the active editor release')
 
 const live = 'editor/index.html'
 const offline = `editor/shell-${release}.html`

@@ -42,6 +42,7 @@ jobs:
           fi
           if [[ "$GITHUB_EVENT_NAME" == schedule ]] &&
             packaged=$(node scripts/check-site.mjs) && [[ "$packaged" == "${tag#v}-"* ]] &&
+            [[ -s "editor/releases/$packaged/Dadealbit-Markdown-Editor-$tag.zip" ]] &&
             live=$(curl --fail --silent --show-error --max-time 10 "https://dadealbit.xyz/editor/?release=$packaged") &&
             [[ "$live" == *"./releases/$packaged/assets/"* ]]; then
             echo "::notice::官网已提供 $tag。"
@@ -82,10 +83,22 @@ jobs:
         if: steps.release.outputs.tag != ''
         id: package
         env:
+          GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
         run: |
           node scripts/package-editor.mjs editor-source/dist/online "${RELEASE_TAG#v}"
           release=$(node scripts/check-site.mjs)
+          repository=Dadeal167/Dadeal.bit-Markdown-Editor
+          name="Dadealbit-Markdown-Editor-$RELEASE_TAG"
+          source="$RUNNER_TEMP/dadealbit-offline"
+          digest=$(gh api "repos/$repository/releases/tags/$RELEASE_TAG" \
+            --jq ".assets[] | select(.name == \"$name.html\") | .digest")
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          gh release download "$RELEASE_TAG" --repo "$repository" --pattern "$name.html" --dir "$source"
+          printf '%s  %s\n' "${digest#sha256:}" "$source/$name.html" | sha256sum --check
+          python3 -m zipfile -c "editor/releases/$release/$name.zip" "$source/$name.html"
+          node scripts/update-editor-download.mjs "$release"
+          node scripts/check-site.mjs
           echo "release=$release" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: ${{ steps.package.outputs.release != '' && (github.event_name != 'workflow_dispatch' || !inputs.dry_run) }}
@@ -132,7 +145,9 @@ jobs:
             exit 0
           fi
           node scripts/prune-editor-releases.mjs "$RELEASE_ID" "$PREVIOUS_RELEASE"
-          node scripts/update-editor-download.mjs "${RELEASE_TAG#v}"
+          mirror="editor/releases/$RELEASE_ID/Dadealbit-Markdown-Editor-$RELEASE_TAG.zip"
+          [[ -s "$mirror" ]]
+          node scripts/update-editor-download.mjs "$RELEASE_ID"
           node scripts/check-site.mjs
           gh auth setup-git
           git add -- editor/ index.html
@@ -146,7 +161,11 @@ jobs:
           for attempt in {1..20}; do
             if live=$(curl --fail --silent --show-error --max-time 10 \
               "https://dadealbit.xyz/editor/?release=$RELEASE_ID") &&
-              [[ "$live" == *"./releases/$RELEASE_ID/assets/"* ]]; then
+              [[ "$live" == *"./releases/$RELEASE_ID/assets/"* ]] &&
+              homepage=$(curl --fail --silent --show-error --max-time 10 "https://dadealbit.xyz/?release=$RELEASE_ID") &&
+              [[ "$homepage" == *"data-editor-download-mirror href=\"./$mirror\" download"* ]] &&
+              [[ "$(curl --fail --silent --show-error --max-time 10 --range 0-0 \
+                --output /dev/null --write-out '%{http_code}' "https://dadealbit.xyz/$mirror")" == 206 ]]; then
               echo "官网已提供 $RELEASE_ID。"
               exit 0
             fi

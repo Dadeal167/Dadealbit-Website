@@ -82,6 +82,6 @@ await writeFile(join(output, offlineShell), shell)
 await writeFile(join(output, 'sw.js'), worker)
 await writeFile(join(output, 'index.html'), shell)
 await pruneEditorReleases(output, release, previous)
-await syncEditorDownload(version)
+await syncEditorDownload(release)
 
 console.log(`Packaged online editor ${release}: ${coreFiles.size} core files, ${files.length} total assets`)
