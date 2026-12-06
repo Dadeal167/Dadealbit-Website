@@ -11,12 +11,12 @@
   <meta property="og:image" content="https://dadealbit.xyz/assets/editor-writing-preview.png">
   <link rel="icon" href="./assets/mark.webp" type="image/webp" sizes="100x100">
   <link rel="canonical" href="https://dadealbit.xyz/">
-  <link rel="stylesheet" href="./assets/site.css?v=14">
+  <link rel="stylesheet" href="./assets/site.css?v=15">
   <script src="./assets/pointer.js" defer></script>
-  <script src="./assets/site.js?v=9" defer></script>
+  <script src="./assets/site.js?v=10" defer></script>
   <title>Dadealbit Markdown 编辑器</title>
 </head>
-<body>
+<body class="home-page">
   <a class="skip-link" href="#main">跳到正文</a>
   <header class="site-header">
     <div class="header-content">
@@ -84,9 +84,6 @@
         </a>
         <a class="title-4" href="#teaching">
           <img class="ui-icon" src="./assets/icons/book-open.svg" width="20" height="20" alt="">教学与练习
-        </a>
-        <a class="title-4" href="#wallpapers">
-          <img class="ui-icon" src="./assets/icons/image-sparkle.svg" width="20" height="20" alt="">动态壁纸
         </a>
         <a class="title-4" href="#publication">
           <img class="ui-icon" src="./assets/icons/file-text.svg" width="20" height="20" alt="">出版与知乎
@@ -183,38 +180,6 @@
       </dl>
     </section>
 
-    <section class="shell detail-section" id="wallpapers" aria-labelledby="wallpapers-title" data-reveal>
-      <div class="detail-copy">
-        <h2 class="heading-3" id="wallpapers-title">给写作留一点自己的风景</h2>
-        <p class="body-3">在本地完整版里，可以把喜欢的图片、视频或 Spine 场景放在正文后面。想专心看字时，把面板调实一点，或设置成编辑时暂停动画。</p>
-        <dl class="detail-list">
-          <div>
-            <dt class="title-3">给画面里的主体留出位置</dt>
-            <dd class="body-3">正文面板可以移到一侧，按需要选毛玻璃、磨砂或实色。Spine 的缩放和位置也可以单独调整。</dd>
-          </div>
-          <div>
-            <dt class="title-3">下次打开，接着用这套布置</dt>
-            <dd class="body-3">在历史记录里找回用过的壁纸，或把背景、材质和构图存成场景预设，绑定给常写的一篇文档。</dd>
-          </div>
-        </dl>
-      </div>
-      <div class="detail-media pink-media wallpaper-gallery" role="group" aria-label="动态壁纸截图" aria-describedby="wallpaper-credit" data-edge-glow>
-        <input type="radio" name="wallpaper-screenshot" id="gallery-swimsuit" aria-controls="shot-swimsuit" checked>
-        <input type="radio" name="wallpaper-screenshot" id="gallery-mika" aria-controls="shot-mika">
-        <div class="gallery-options">
-          <label class="title-4" for="gallery-swimsuit">未花（泳装）</label>
-          <label class="title-4" for="gallery-mika">未花</label>
-        </div>
-        <figure class="wallpaper-shot" id="shot-swimsuit">
-          <img src="./assets/wallpaper-mika-swimsuit.webp" alt="未花（泳装）的 Spine 场景显示在半透明讲义后方" width="1600" height="881" loading="lazy" decoding="async">
-        </figure>
-        <figure class="wallpaper-shot" id="shot-mika">
-          <img src="./assets/editor-wallpaper.webp?v=2" alt="未花的 Spine 场景显示在数学题解后方" width="1600" height="893" loading="lazy" decoding="async">
-        </figure>
-        <p class="caption-2 gallery-credit" id="wallpaper-credit">背景素材来自《蔚蓝档案》官方游戏的 Spine 文件。© NEXON Games / Yostar。截图展示这些背景在编辑器中的实际使用效果。</p>
-      </div>
-    </section>
-
     <section class="tagline" aria-label="写作流程">
       <p class="shell heading-2" data-word-reveal><span>写下</span><span>推导，</span><span>检查</span><span>排版。</span><br><span>从同一份</span><span>文档</span><span>导出</span><span>讲义。</span></p>
     </section>
@@ -305,11 +270,7 @@
         </details>
         <details>
           <summary class="title-3">哪些功能需要 Windows？</summary>
-          <p class="body-3">单文件 HTML 可用浏览器打开。独立桌面模式和知乎助手提供 Windows 版本，Wallpaper Engine 原生捕获也在 Windows 桌面模式中使用。</p>
-        </details>
-        <details>
-          <summary class="title-3">任意 Wallpaper Engine 场景都能导入吗？</summary>
-          <p class="body-3">浏览器支持兼容的项目。场景用到的着色器、脚本和资源会影响播放效果，部分场景会显示项目预览图。也可以在 Wallpaper Engine 中播放后共享窗口。</p>
+          <p class="body-3">单文件 HTML 可用浏览器打开。独立桌面模式和知乎助手提供 Windows 版本。</p>
         </details>
       </div>
     </section>

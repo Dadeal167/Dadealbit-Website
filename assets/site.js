@@ -1,6 +1,34 @@
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const finePointer = matchMedia("(any-pointer: fine)");
 
+function enableNavigationLens() {
+  const nav = document.querySelector(".site-nav");
+  if (!nav) return;
+  let hovered;
+
+  function update() {
+    const link = nav.querySelector("a:focus-visible") ?? hovered;
+    const visible = Boolean(link?.offsetWidth);
+    nav.toggleAttribute("data-lens-active", visible);
+    if (!visible) return;
+    nav.style.setProperty("--nav-lens-x", `${link.offsetLeft}px`);
+    nav.style.setProperty("--nav-lens-width", `${link.offsetWidth}px`);
+  }
+
+  nav.addEventListener("pointerover", (event) => {
+    if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+    hovered = event.target.closest("a");
+    update();
+  });
+  nav.addEventListener("pointerleave", () => {
+    hovered = null;
+    update();
+  });
+  nav.addEventListener("focusin", update);
+  nav.addEventListener("focusout", () => queueMicrotask(update));
+  if ("ResizeObserver" in window) new ResizeObserver(update).observe(nav);
+}
+
 function revealOnScroll() {
   if (motionPreference.matches || !("IntersectionObserver" in window)) return;
 
@@ -213,6 +241,7 @@ function enableEdgeGlow() {
   document.querySelector("[data-motion-toggle]")?.addEventListener("click", clearGlow);
 }
 
+enableNavigationLens();
 revealOnScroll();
 animateHero();
 enableEdgeGlow();
