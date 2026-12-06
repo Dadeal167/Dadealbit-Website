@@ -22,7 +22,7 @@ jobs:
           package-manager-cache: false
       - name: 检查静态资源和脚本
         run: |
-          for file in assets/*.js editor/sw.js plot/*.js plot/*.mjs scripts/*.mjs; do
+          for file in assets/*.js editor/sw.js plot/*.js plot/*.mjs image-to-formula/*.js scripts/*.mjs; do
             node --check "$file"
           done
           node scripts/check-site.mjs

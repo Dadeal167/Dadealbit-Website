@@ -14,7 +14,7 @@ assert.ok(homepage === await renderReleaseDownloads(homepage, release), 'Homepag
 
 const live = 'editor/index.html'
 const offline = `editor/shell-${release}.html`
-const files = ['index.html', live, offline, 'plot/index.html', '404.html']
+const files = ['index.html', live, offline, 'plot/index.html', 'image-to-formula/index.html', '404.html']
 const localAttributes = /<(?:a|img|script|link|source)\b[^>]*?\s(?:src|href)=(["'])([^"'<>]+)\1/giu
 for (const filename of files) {
   const source = new URL(filename, root)
@@ -39,8 +39,8 @@ assert.ok(retained.length <= 2, 'The site should retain at most two online edito
 for (const entry of retained) await stat(new URL(`editor/shell-${entry.name}.html`, root))
 const sitemap = await readFile(new URL('sitemap.xml', root), 'utf8')
 assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]),
-  ['https://dadealbit.xyz/', 'https://dadealbit.xyz/editor/', 'https://dadealbit.xyz/plot/'])
-for (const [filename, path] of [['index.html', ''], ['plot/index.html', 'plot/']]) {
+  ['https://dadealbit.xyz/', 'https://dadealbit.xyz/editor/', 'https://dadealbit.xyz/plot/', 'https://dadealbit.xyz/image-to-formula/'])
+for (const [filename, path] of [['index.html', ''], ['plot/index.html', 'plot/'], ['image-to-formula/index.html', 'image-to-formula/']]) {
   const html = await readFile(new URL(filename, root), 'utf8')
   assert.ok(html.includes(`rel="canonical" href="https://dadealbit.xyz/${path}"`), `Missing canonical URL for ${filename}`)
 }

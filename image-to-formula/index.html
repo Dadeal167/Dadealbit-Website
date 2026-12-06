@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f4fc">
+  <meta name="description" content="用贝塞尔曲线重建图片，查看每个色块的数学公式，并导出 Desmos JSON 或 SVG。">
+  <title>图片转公式 · Dadealbit</title>
+  <link rel="icon" href="../assets/mark.webp" type="image/webp">
+  <link rel="canonical" href="https://dadealbit.xyz/image-to-formula/">
+  <link rel="stylesheet" href="../assets/site.css?v=14">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./vendor/katex/katex.min.js" defer></script>
+  <script src="./vendor/vtracer.js" defer></script>
+  <script src="./vendor/svgpath.js" defer></script>
+  <script src="./vector.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body class="art-page">
+  <a class="skip-link" href="#main">跳到工作台</a>
+  <main class="art-shell" id="main" tabindex="-1">
+    <nav class="art-nav" aria-label="工具导航">
+      <a class="brand" href="../index.html">
+        <img class="brand-mark" src="../assets/mark.webp" width="28" height="28" alt="">Dadealbit
+      </a>
+      <a class="art-link" href="../plot/index.html">坐标绘图 <span aria-hidden="true">↗</span></a>
+    </nav>
+
+    <header class="art-header">
+      <div>
+        <h1>图片转公式</h1>
+        <p>用曲线重建图片，点选色块查看对应的数学公式。</p>
+      </div>
+      <div class="art-actions">
+        <button class="art-button" id="example" type="button">试用示例</button>
+        <button class="art-button art-primary" id="choose" type="button">打开图片</button>
+        <input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif" hidden>
+      </div>
+    </header>
+
+    <div class="art-workspace">
+      <div class="art-main">
+        <section class="art-panel art-studio" id="drop-target" aria-labelledby="preview-heading">
+          <div class="art-toolbar">
+            <h2 id="preview-heading">画布</h2>
+            <div class="art-modes" role="group" aria-label="预览方式">
+              <button type="button" data-mode="source" aria-pressed="false">原图</button>
+              <button type="button" data-mode="compare" aria-pressed="true">对照</button>
+              <button type="button" data-mode="result" aria-pressed="false">重建图</button>
+            </div>
+            <div class="art-zoom" role="group" aria-label="画布缩放">
+              <button type="button" id="zoom-out" aria-label="缩小">−</button>
+              <button type="button" id="zoom-reset" aria-label="重置画布缩放">100%</button>
+              <button type="button" id="zoom-in" aria-label="放大">+</button>
+            </div>
+          </div>
+          <div class="art-comparison" id="comparison" data-mode="compare">
+            <section class="art-viewport" id="source-panel" aria-label="原图">
+              <div class="art-stage art-source" id="source-stage">
+                <canvas id="source-preview" role="img" aria-label="原图预览"></canvas>
+              </div>
+              <div class="art-caption">
+                <span id="source-name" title="土星示例">土星示例</span>
+                <span class="art-meta" id="source-size">—</span>
+              </div>
+            </section>
+            <section class="art-viewport" id="result-panel" aria-label="重建图">
+              <div class="art-stage art-result" id="result-stage">
+                <div id="result-preview" class="art-preview" hidden></div>
+                <p id="stage-message" class="art-stage-message">正在生成公式…</p>
+              </div>
+              <div class="art-caption">
+                <span>重建图</span>
+                <span class="art-meta" id="result-size">—</span>
+              </div>
+            </section>
+          </div>
+          <div class="art-drop-hint" aria-hidden="true">松开以打开图片</div>
+        </section>
+
+        <section class="art-panel art-formula" aria-labelledby="formula-heading">
+          <div class="art-panel-heading">
+            <div class="art-formula-title">
+              <span class="art-swatch" id="expression-color" aria-hidden="true"></span>
+              <h2 id="formula-heading">色块公式</h2>
+            </div>
+            <button class="art-button" id="copy" type="button" disabled>复制公式</button>
+          </div>
+          <div id="formula" class="art-formula-display" role="region" aria-label="贝塞尔参数公式" tabindex="-1">生成后可点选色块查看公式</div>
+          <p class="art-meta art-formula-note" id="formula-note" hidden>坐标列表存的是三次贝塞尔曲线的控制点。在 Desmos 单独使用此公式前，请先载入 JSON 中的三条共享函数。</p>
+        </section>
+      </div>
+      <aside class="art-sidebar" aria-label="生成设置和表达式">
+        <section class="art-panel art-settings" aria-labelledby="settings-heading">
+          <h2 id="settings-heading">生成设置</h2>
+          <div class="art-field">
+            <label for="colors">颜色数量 <output id="color-setting" for="colors">24 色</output></label>
+            <input id="colors" type="range" min="4" max="64" step="2" value="24">
+          </div>
+          <div class="art-field">
+            <label for="resolution">描图长边上限 <output id="resolution-setting" for="resolution">768 px</output></label>
+            <input id="resolution" type="range" min="128" max="1536" step="32" value="768">
+          </div>
+          <details class="art-advanced">
+            <summary>高级设置</summary>
+            <label><input id="reduce-speckles" type="checkbox" checked>过滤小碎片</label>
+            <label><input id="outline" type="checkbox">叠加描边</label>
+          </details>
+        </section>
+
+        <section class="art-panel art-regions" aria-labelledby="expressions-heading">
+          <div class="art-panel-heading">
+            <h2 id="expressions-heading">表达式</h2>
+            <span id="shape-total" class="art-meta">0 个色块</span>
+          </div>
+          <div class="art-region-list" id="region-list" role="group" aria-label="色块"></div>
+          <div class="art-region-pages" id="region-pages" role="group" aria-label="浏览更多色块" hidden>
+            <button class="art-button" id="regions-previous" type="button">上一组</button>
+            <button class="art-button" id="regions-next" type="button">下一组</button>
+          </div>
+          <label class="art-shape-index" for="shape">跳到色块
+            <input id="shape" type="number" min="1" value="1" disabled>
+          </label>
+        </section>
+      </aside>
+
+    </div>
+
+    <footer class="art-footer">
+      <div>
+        <p class="art-meta">图片在当前浏览器内处理。</p>
+        <p class="art-status" id="status" role="status"></p>
+      </div>
+      <div class="art-actions" aria-label="导出结果">
+        <button class="art-button" id="export-svg" type="button" disabled>导出 SVG</button>
+        <button class="art-button art-primary" id="export-json" type="button" disabled>导出 Desmos JSON</button>
+      </div>
+    </footer>
+    <noscript><p>请启用 JavaScript 后使用图片转公式。</p></noscript>
+  </main>
+</body>
+</html>
