@@ -11,9 +11,16 @@
   <meta property="og:image" content="https://dadealbit.xyz/assets/editor-writing-preview.png">
   <link rel="icon" href="./assets/mark.webp" type="image/webp" sizes="100x100">
   <link rel="canonical" href="https://dadealbit.xyz/">
-  <link rel="stylesheet" href="./assets/site.css?v=15">
+  <link rel="stylesheet" href="./assets/site.css?v=20">
+  <link rel="stylesheet" href="./assets/account.css?v=3">
+  <link rel="stylesheet" href="./assets/editor-peel.css?v=1">
+  <link rel="stylesheet" href="./assets/home-lab.css?v=1">
   <script src="./assets/pointer.js" defer></script>
-  <script src="./assets/site.js?v=10" defer></script>
+  <script src="./assets/site.js?v=14" defer></script>
+  <script src="./assets/site-glass.js?v=2" defer></script>
+  <script src="./assets/editor-peel.js?v=1" defer></script>
+  <script src="./assets/home-lab.js?v=1" defer></script>
+  <script type="module" src="./assets/account.js?v=2"></script>
   <title>Dadealbit Markdown 编辑器</title>
 </head>
 <body class="home-page">
@@ -24,47 +31,147 @@
         <img class="brand-mark" src="./assets/mark.webp" width="32" height="32" alt="">
         Dadealbit
       </a>
-      <nav class="site-nav" aria-label="网站导航">
-        <a class="title-4" href="#features">功能</a>
-        <a class="title-4 nav-quickstart" href="#quickstart">快速上手</a>
-        <a class="title-4" href="#migration">迁移草稿</a>
-        <a class="title-4" href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor">GitHub</a>
-      </nav>
+      <div class="header-actions" data-glass-controls>
+        <nav class="site-nav" aria-label="网站导航" data-glass-lens="hover" data-glass-controls>
+          <a class="title-4" href="#features">功能</a>
+          <a class="title-4 nav-quickstart" href="#quickstart">快速上手</a>
+          <a class="title-4 nav-migration" href="#migration">迁移草稿</a>
+        </nav>
+        <button class="button secondary account-open" type="button" data-account-open aria-haspopup="dialog"
+          aria-controls="site-account-dialog" hidden>
+          <span class="account-icon" aria-hidden="true"></span>
+          <span data-account-open-label>登录</span>
+        </button>
+        <button class="site-menu-trigger" type="button" popovertarget="site-menu" aria-label="更多菜单">
+          <span aria-hidden="true"></span>
+        </button>
+        <nav class="site-menu" id="site-menu" popover aria-label="更多导航">
+          <div class="site-menu-links">
+            <div class="site-menu-first">
+              <a href="#faq" autofocus>常见问题</a>
+              <button class="site-menu-close" type="button" popovertarget="site-menu" popovertargetaction="hide" aria-label="关闭菜单">
+                <span aria-hidden="true">×</span>
+              </button>
+            </div>
+            <a class="site-menu-quickstart" href="#quickstart">快速上手</a>
+            <a class="site-menu-migration" href="#migration">迁移草稿</a>
+            <a href="./plot/index.html">坐标绘图</a>
+            <a href="./image-to-formula/index.html">图片转公式</a>
+            <a href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor">GitHub</a>
+          </div>
+        </nav>
+      </div>
     </div>
   </header>
 
   <main id="main" tabindex="-1">
-    <section class="hero" aria-labelledby="hero-title">
+    <section class="hero" aria-labelledby="hero-title" data-peel-room>
       <div class="shell hero-content">
         <div class="hero-copy">
           <h1 class="heading-1" id="hero-title">写的时候像 Word，<br><span>存下来像 Markdown。</span></h1>
           <p class="intro body-3">用符号面板或 LaTeX 写公式，把推导和图表整理成笔记，再导出 Word 或 PDF。</p>
           <div class="hero-actions">
-            <a class="button button-md primary" href="./editor/index.html" data-open-editor>
-              <img class="ui-icon" src="./assets/icons/pencil.svg" width="20" height="20" alt="">
-              <span>打开在线编辑器</span>
-            </a>
-            <a class="button button-md secondary" href="./plot/index.html">
-              <img class="ui-icon" src="./assets/icons/sigma.svg" width="20" height="20" alt="">坐标绘图
-            </a>
-            <a class="button button-md secondary" href="./image-to-formula/index.html">
-              <img class="ui-icon" src="./assets/icons/image-sparkle.svg" width="20" height="20" alt="">图片转公式
-            </a>
+            <span class="peel-editor-action">
+              <a href="./editor/index.html" data-open-editor data-editor-peel><span>打开在线编辑器</span></a>
+            </span>
+            <div class="hero-tool-group" data-glass-lens="hover" data-glass-controls>
+              <a class="button button-md secondary" href="./plot/index.html">
+                <img class="ui-icon" src="./assets/icons/sigma.svg" width="20" height="20" alt="">坐标绘图
+              </a>
+              <a class="button button-md secondary" href="./image-to-formula/index.html">
+                <img class="ui-icon" src="./assets/icons/image-sparkle.svg" width="20" height="20" alt="">图片转公式
+              </a>
+            </div>
           </div>
           <div class="hero-details caption-2">
             <span>无需安装 · 草稿保存在当前浏览器</span>
             <button class="text-button" type="button" data-motion-toggle hidden>暂停动效</button>
           </div>
+          <section class="writing-stats" data-writing-stats aria-labelledby="writing-stats-title" hidden>
+            <h2 class="writing-visually-hidden" id="writing-stats-title">写作字数</h2>
+            <div class="writing-tabs" role="tablist" aria-label="字数统计时间范围" data-writing-tabs data-glass-lens="selection" data-glass-controls>
+              <button type="button" role="tab" id="writing-tab-day" data-writing-range="day" aria-controls="writing-stats-panel" aria-selected="false" tabindex="-1">今天</button>
+              <button type="button" role="tab" id="writing-tab-week" data-writing-range="week" aria-controls="writing-stats-panel" aria-selected="false" tabindex="-1">本周</button>
+              <button type="button" role="tab" id="writing-tab-month" data-writing-range="month" aria-controls="writing-stats-panel" aria-selected="false" tabindex="-1">本月</button>
+              <button type="button" role="tab" id="writing-tab-year" data-writing-range="year" aria-controls="writing-stats-panel" aria-selected="false" tabindex="-1">今年</button>
+              <button type="button" role="tab" id="writing-tab-total" data-writing-range="total" aria-controls="writing-stats-panel" aria-selected="true" tabindex="0">全部</button>
+            </div>
+            <div class="writing-measure" id="writing-stats-panel" role="tabpanel" aria-labelledby="writing-tab-total" tabindex="0">
+              <p class="writing-total">
+                <output data-writing-count aria-describedby="writing-caption">
+                  <span class="writing-visually-hidden" data-writing-a11y>暂无统计</span>
+                  <span data-writing-fallback aria-hidden="true">—</span>
+                  <span data-writing-flow aria-hidden="true" hidden></span>
+                </output>
+                <span class="writing-unit" aria-hidden="true">字</span>
+              </p>
+              <p class="writing-caption caption-2" id="writing-caption" data-writing-caption>已同步的草稿总字数</p>
+            </div>
+            <p class="writing-note caption-2" id="writing-sync-note">各时段按同步时间记录新增字数，首次同步只计入总数。</p>
+            <div class="writing-tools" data-glass-controls>
+              <button class="button secondary title-4" type="button" data-writing-sync aria-describedby="writing-sync-note">同步本机字数</button>
+            </div>
+            <p class="writing-status caption-2" data-writing-status role="status"></p>
+          </section>
         </div>
 
         <div class="preview-shell" data-edge-glow>
           <section class="preview" aria-label="编辑器功能演示">
             <canvas class="hero-motion" aria-hidden="true"></canvas>
-            <a class="preview-media" href="./assets/editor-writing-preview.png" target="_blank" rel="noopener"
-              aria-label="查看数学题解编辑器截图原图，在新标签页打开">
-              <img src="./assets/editor-writing-preview.webp" alt="Dadealbit 编辑器的工具栏、二次函数题解标题与配方法推导"
-                width="1680" height="945" fetchpriority="high">
-            </a>
+            <div class="preview-tabs" role="tablist" aria-label="编辑器预览" data-glass-lens="selection" data-glass-controls hidden>
+              <button type="button" id="preview-tab-writing" role="tab" aria-selected="true" aria-controls="preview-writing">公式写作</button>
+              <button type="button" id="preview-tab-quadratic" role="tab" aria-selected="false" aria-controls="preview-quadratic" tabindex="-1">函数图</button>
+              <button type="button" id="preview-tab-workspace" role="tab" aria-selected="false" aria-controls="preview-workspace" tabindex="-1">本地工作区</button>
+              <button type="button" id="preview-tab-export" role="tab" aria-selected="false" aria-controls="preview-export" tabindex="-1">导出检查</button>
+            </div>
+            <div class="preview-stage">
+              <div class="preview-panel" id="preview-writing" role="tabpanel" aria-labelledby="preview-tab-writing" data-preview-active>
+                <a class="preview-media" href="./assets/editor-writing-preview.png" target="_blank" rel="noopener"
+                  aria-label="查看二次函数题解原图，在新标签页打开">
+                  <img src="./assets/editor-writing-preview.webp" alt="Dadealbit 编辑器的工具栏、二次函数题解标题与配方法推导"
+                    width="1680" height="945" fetchpriority="high">
+                </a>
+              </div>
+              <div class="preview-panel quadratic-preview" id="preview-quadratic" role="tabpanel" aria-labelledby="preview-tab-quadratic" hidden>
+                <div class="quadratic-preview-heading">
+                  <span class="inline-math" data-latex="y=x^2" data-quadratic-formula>y = x²</span>
+                  <span class="caption-2" data-quadratic-vertex>顶点 (0, 0)</span>
+                </div>
+                <figure class="quadratic-figure">
+                  <svg viewBox="0 0 400 180" role="img" aria-labelledby="quadratic-chart-title">
+                    <title id="quadratic-chart-title">二次函数图像</title>
+                    <defs>
+                      <pattern id="quadratic-grid" width="25" height="25" x="0" y="15" patternUnits="userSpaceOnUse">
+                        <path d="M25 0H0V25" fill="none" stroke="currentColor"/>
+                      </pattern>
+                    </defs>
+                    <rect width="400" height="180" fill="url(#quadratic-grid)"/>
+                    <path class="quadratic-axes" d="M0 90H395l-5-3m5 3-5 3M200 180V5l-3 5m3-5 3 5"/>
+                    <text x="384" y="84">x</text>
+                    <text x="207" y="14">y</text>
+                    <path class="quadratic-curve" data-quadratic-curve/>
+                    <circle class="quadratic-point" data-quadratic-point r="4"/>
+                  </svg>
+                </figure>
+                <div class="quadratic-controls">
+                  <label><span>a <output data-quadratic-value="a" aria-hidden="true">1</output></span><input type="range" min="-8" max="7" value="3" data-quadratic-input="a" aria-label="a，开口方向和宽度"></label>
+                  <label><span>h <output data-quadratic-value="h" aria-hidden="true">0</output></span><input type="range" min="-4" max="4" step=".25" value="0" data-quadratic-input="h" aria-label="h，顶点横坐标"></label>
+                  <label><span>k <output data-quadratic-value="k" aria-hidden="true">0</output></span><input type="range" min="-2.5" max="2.5" step=".25" value="0" data-quadratic-input="k" aria-label="k，顶点纵坐标"></label>
+                </div>
+              </div>
+              <div class="preview-panel" id="preview-workspace" role="tabpanel" aria-labelledby="preview-tab-workspace" hidden>
+                <a class="preview-media" href="./assets/editor-preview.png" target="_blank" rel="noopener"
+                  aria-label="查看本地工作区原图，在新标签页打开">
+                  <img src="./assets/editor-preview.png" alt="本地工作区按等价公式找到两份讲义" width="1500" height="950" decoding="async" loading="lazy">
+                </a>
+              </div>
+              <div class="preview-panel" id="preview-export" role="tabpanel" aria-labelledby="preview-tab-export" hidden>
+                <a class="preview-media" href="./assets/export-preflight.png" target="_blank" rel="noopener"
+                  aria-label="查看导出检查原图，在新标签页打开">
+                  <img src="./assets/export-preflight.png" alt="导出检查报告提示公式引用失效并提供定位操作" width="990" height="411" decoding="async" loading="lazy">
+                </a>
+              </div>
+            </div>
           </section>
         </div>
       </div>
@@ -75,7 +182,7 @@
         <h2 class="heading-2" id="features-title">从题解到讲义</h2>
         <p class="body-3">从草稿里的一行算式，到可以发给同学的一份讲义。先把思路写下来，等内容理顺了，再补上图表、编号和排版。</p>
       </div>
-      <nav class="section-links" aria-label="功能详情">
+      <nav class="section-links" aria-label="功能详情" data-glass-lens="hover" data-glass-controls>
         <a class="title-4" href="#math">
           <img class="ui-icon" src="./assets/icons/sigma.svg" width="20" height="20" alt="">公式写作
         </a>
@@ -105,7 +212,7 @@
           </div>
           <div>
             <dt class="title-3">用中文输入公式，写完检查推导</dt>
-            <dd class="body-3">在公式弹窗输入「从 0 到 1 对 x 平方积分」，就能预览并插入 LaTeX。多项式展开出错时，例如把 <code>(x+1)²</code> 写成 <code>x²+x+1</code>，相应的推导会标出核对提示。</dd>
+            <dd class="body-3">在公式弹窗输入「从 0 到 1 对 x 平方积分」，就能预览并插入 LaTeX。多项式展开出错时，例如把 <span class="inline-math" data-latex="(x+1)^2">(x+1)²</span> 写成 <span class="inline-math" data-latex="x^2+x+1">x²+x+1</span>，相应的推导会标出核对提示。</dd>
           </div>
           <div>
             <dt class="title-3">把推导接到后面的章节</dt>
@@ -127,7 +234,7 @@
           <dl class="detail-list">
             <div>
               <dt class="title-3">用等价式找题解</dt>
-              <dd class="body-3">搜 <code>x²−4x+3</code>，也能定位到写成 <code>(x−1)(x−3)</code> 的那篇讲义。工作区会一起匹配多项式的展开形式与因式分解形式。</dd>
+              <dd class="body-3">搜 <span class="inline-math" data-latex="x^2-4x+3">x²−4x+3</span>，也能定位到写成 <span class="inline-math" data-latex="(x-1)(x-3)">(x−1)(x−3)</span> 的那篇讲义。工作区会一起匹配多项式的展开形式与因式分解形式。</dd>
             </div>
             <div>
               <dt class="title-3">翻章节，或回到上一稿</dt>
@@ -175,7 +282,7 @@
         </div>
         <div data-edge-glow>
           <dt class="title-3">自动计算带单位的式子</dt>
-          <dd class="body-3">插入单位计算块，写下质量 <code>2 kg</code> 和加速度 <code>3.5 m/s²</code>，就能得到 <code>7 N</code>。改动前面的数据时，后续结果会更新，量纲不符时会显示提示。</dd>
+          <dd class="body-3">插入单位计算块，写下质量 <span class="inline-math" data-latex="2\,\mathrm{kg}">2 kg</span> 和加速度 <span class="inline-math" data-latex="3.5\,\mathrm{m/s^2}">3.5 m/s²</span>，就能得到 <span class="inline-math" data-latex="7\,\mathrm{N}">7 N</span>。改动前面的数据时，后续结果会更新，量纲不符时会显示提示。</dd>
         </div>
       </dl>
     </section>
@@ -213,7 +320,8 @@
     <section class="detail-band mint-band" id="quickstart" aria-labelledby="quickstart-title">
       <div class="shell guide" data-reveal>
         <h2 class="heading-3" id="quickstart-title">从手边的一篇笔记开始</h2>
-        <ol class="guide-steps">
+        <div data-project-card hidden></div>
+        <ol class="guide-steps" id="quickstart-steps">
           <li data-edge-glow>
             <h3 class="title-2">打开编辑器</h3>
             <p class="body-3">可以直接进入在线版，也可以下载单文件 HTML，用 Edge 或 Chrome 双击打开，离线写作。</p>
@@ -228,7 +336,7 @@
           </li>
           <li data-edge-glow>
             <h3 class="title-2">保存原稿与备份</h3>
-            <p class="body-3">点「保存 → 下载 Markdown」保留可独立打开的文件。需要转移多篇草稿时，从「文档」菜单导出整库备份。</p>
+            <p class="body-3">点「保存 → Markdown → 下载 Markdown」保留可独立打开的文件。需要转移多篇草稿时，从「文档」菜单导出整库备份。</p>
             <a class="title-4" href="#migration">查看草稿迁移步骤</a>
           </li>
         </ol>
@@ -275,19 +383,21 @@
       </div>
     </section>
 
-    <section class="shell next-steps" aria-labelledby="start-title" data-reveal data-edge-glow>
+    <section class="shell next-steps" aria-labelledby="start-title" data-reveal data-edge-glow data-peel-room>
       <div>
         <h2 class="heading-3" id="start-title">开始写作</h2>
         <p class="body-3">在浏览器中直接打开，或从发布页下载单文件 HTML 和 Windows 知乎助手。</p>
       </div>
-      <div class="actions">
-        <a class="button button-md primary" href="./editor/index.html" data-open-editor>
-          <img class="ui-icon" src="./assets/icons/pencil.svg" width="20" height="20" alt="">
-          <span>打开在线编辑器</span>
-        </a>
-        <a class="button button-md secondary" href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/releases/latest">
-          <img class="ui-icon" src="./assets/icons/download.svg" width="20" height="20" alt="">查看下载选项
-        </a>
+      <div class="actions" data-glass-controls>
+        <span class="peel-editor-action">
+          <a href="./editor/index.html" data-open-editor data-editor-peel><span>打开在线编辑器</span></a>
+        </span>
+        <span data-lab-download>
+          <a class="button button-md secondary" href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/releases/latest">
+            <img class="ui-icon" src="./assets/icons/download.svg" width="20" height="20" alt="">查看下载选项
+          </a>
+          <span data-lab-glow-mount hidden></span>
+        </span>
       </div>
     </section>
   </main>
@@ -295,11 +405,39 @@
   <footer class="site-footer">
     <div class="shell footer-content">
       <span class="title-4">Dadealbit Markdown 编辑器</span>
-      <a class="caption-2" href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/issues/new/choose">反馈</a>
+      <a class="caption-2 footer-feedback" href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/issues/new/choose">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 15V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1v3l4-3h7a2 2 0 0 0 2-2Z"/>
+          <path d="M8 10h8m-8 3h5" pathLength="1"/>
+        </svg>反馈
+      </a>
       <a class="caption-2" href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/discussions">讨论</a>
       <a class="caption-2" href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor#许可">PolyForm 非商业许可</a>
       <a class="caption-2" href="https://www.zhihu.com/people/dadeal" target="_blank" rel="noopener noreferrer">我的知乎主页</a>
     </div>
   </footer>
+
+  <dialog class="account-dialog" id="site-account-dialog" aria-labelledby="account-dialog-title">
+    <div class="account-dialog-head">
+      <h2 class="heading-5" id="account-dialog-title">Dadealbit 账号</h2>
+      <form method="dialog">
+        <button class="account-close" type="submit" aria-label="关闭账号窗口"><span aria-hidden="true">×</span></button>
+      </form>
+    </div>
+    <div class="account-sign-in" data-account-sign-in data-glass-controls>
+      <button class="button button-md primary" type="button" data-account-github>使用 GitHub 登录</button>
+      <div class="account-divider" aria-hidden="true">或</div>
+      <form class="account-email-form" data-account-email-form data-glass-controls>
+        <label class="title-4" for="account-email">邮箱</label>
+        <input id="account-email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required>
+        <button class="button button-md secondary" type="submit">发送登录链接</button>
+      </form>
+    </div>
+    <div class="account-session" data-account-session data-glass-controls hidden>
+      <p class="account-identity" data-account-identity></p>
+      <button class="button button-md secondary" type="button" data-account-sign-out>退出登录</button>
+    </div>
+    <p class="account-status caption-2" data-account-status role="status" tabindex="-1"></p>
+  </dialog>
 </body>
 </html>

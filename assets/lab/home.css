@@ -1,0 +1,41 @@
+[data-lab-download] {
+  --ul-fg: var(--accent);
+  align-self: center;
+}
+
+.lab-download-popover {
+  position: fixed;
+  inset: auto 1rem 1rem;
+  width: min(15rem, calc(100vw - 2rem));
+  margin: 0 auto;
+  padding: .375rem;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: .875rem;
+  background: var(--paper);
+  box-shadow: var(--glass-lift);
+}
+
+@supports (position-area: block-start span-inline-start) {
+  .lab-download-popover {
+    inset: auto;
+    position-area: block-start span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline;
+    margin: .5rem;
+  }
+}
+
+.lab-download-popover a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: .5rem .75rem;
+  border-radius: .5rem;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.lab-download-popover a:is(:hover, :focus-visible) {
+  background: var(--accent-light);
+  outline-offset: -2px;
+}

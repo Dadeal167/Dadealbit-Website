@@ -1,0 +1,22 @@
+[data-project-card] {
+  container-type: inline-size;
+  margin-block-start: 1.25rem;
+}
+
+[data-quickstart-card] {
+  max-width: 100%;
+}
+
+@container (width < 326px) {
+  [data-quickstart-card-fold] {
+    grid-template-columns: calc(100cqw - 6px);
+  }
+}
+
+.motion-paused [data-quickstart-card],
+.motion-paused [data-quickstart-card] *,
+.motion-paused [data-quickstart-card] *::before,
+.motion-paused [data-quickstart-card] *::after {
+  animation: none !important;
+  transition: none !important;
+}

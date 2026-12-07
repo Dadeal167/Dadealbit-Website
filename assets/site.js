@@ -1,32 +1,150 @@
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const finePointer = matchMedia("(any-pointer: fine)");
 
-function enableNavigationLens() {
-  const nav = document.querySelector(".site-nav");
-  if (!nav) return;
-  let hovered;
+function enableSiteMenu() {
+  const trigger = document.querySelector(".site-menu-trigger");
+  const menu = document.querySelector("#site-menu");
+  if (!trigger || typeof menu?.showPopover !== "function") return;
 
-  function update() {
-    const link = nav.querySelector("a:focus-visible") ?? hovered;
-    const visible = Boolean(link?.offsetWidth);
-    nav.toggleAttribute("data-lens-active", visible);
-    if (!visible) return;
-    nav.style.setProperty("--nav-lens-x", `${link.offsetLeft}px`);
-    nav.style.setProperty("--nav-lens-width", `${link.offsetWidth}px`);
+  function align() {
+    const bounds = trigger.getBoundingClientRect();
+    menu.style.setProperty("--menu-top", `${bounds.top}px`);
+    menu.style.setProperty("--menu-right", `${document.documentElement.clientWidth - bounds.right}px`);
   }
 
-  nav.addEventListener("pointerover", (event) => {
-    if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
-    hovered = event.target.closest("a");
-    update();
+  menu.addEventListener("beforetoggle", (event) => {
+    if (event.newState === "open") align();
   });
-  nav.addEventListener("pointerleave", () => {
-    hovered = null;
-    update();
+  function alignOpenMenu() {
+    if (menu.matches(":popover-open")) align();
+  }
+  window.addEventListener("resize", alignOpenMenu);
+  window.addEventListener("scroll", alignOpenMenu, { passive: true });
+  menu.addEventListener("click", (event) => {
+    if (event.target.closest("a")) menu.hidePopover();
   });
-  nav.addEventListener("focusin", update);
-  nav.addEventListener("focusout", () => queueMicrotask(update));
-  if ("ResizeObserver" in window) new ResizeObserver(update).observe(nav);
+}
+
+function enablePreviewTabs() {
+  const tabList = document.querySelector(".preview-tabs");
+  if (!tabList) return;
+  const tabs = Array.from(tabList.querySelectorAll('[role="tab"]'));
+  const panels = tabs.map((tab) => document.getElementById(tab.getAttribute("aria-controls")));
+
+  function select(index) {
+    tabs.forEach((tab, position) => {
+      const active = position === index;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      const panel = panels[position];
+      panel.inert = !active;
+      panel.toggleAttribute("data-preview-active", active);
+      panel.toggleAttribute("data-preview-before", position < index);
+    });
+  }
+
+  tabList.addEventListener("click", (event) => {
+    const index = tabs.indexOf(event.target.closest('[role="tab"]'));
+    if (index !== -1) select(index);
+  });
+  tabList.addEventListener("keydown", (event) => {
+    const index = tabs.indexOf(event.target);
+    if (index === -1) return;
+    let next;
+    if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    select(next);
+    tabs[next].focus();
+  });
+
+  const initial = panels.findIndex(panel => "#" + panel.id === window.location.hash);
+  select(Math.max(0, initial));
+  for (const panel of panels) panel.hidden = false;
+  tabList.hidden = false;
+}
+
+function renderInlineFormula(formula) {
+  if (!window.katex) return;
+  const fallback = formula.textContent;
+  try {
+    window.katex.render(formula.dataset.latex, formula, { output: "mathml", trust: false });
+  } catch {
+    formula.textContent = fallback;
+  }
+}
+
+function enableQuadraticPreview() {
+  const panel = document.getElementById("preview-quadratic");
+  if (!panel) return;
+  const formula = panel.querySelector("[data-quadratic-formula]");
+  const vertex = panel.querySelector("[data-quadratic-vertex]");
+  const title = panel.querySelector("#quadratic-chart-title");
+  const curve = panel.querySelector("[data-quadratic-curve]");
+  const point = panel.querySelector("[data-quadratic-point]");
+  const inputs = Array.from(panel.querySelectorAll("[data-quadratic-input]"));
+  const outputs = Array.from(panel.querySelectorAll("[data-quadratic-value]"));
+
+  function update() {
+    const [direction, h, k] = inputs.map(input => input.valueAsNumber);
+    const a = (direction < 0 ? direction : direction + 1) / 4;
+    [a, h, k].forEach((value, index) => {
+      outputs[index].value = String(value);
+      inputs[index].setAttribute("aria-valuetext", String(value));
+    });
+
+    const factor = a === 1 ? "" : a === -1 ? "-" : String(a);
+    const argument = h ? "(x " + (h > 0 ? "- " : "+ ") + Math.abs(h) + ")" : "x";
+    const shift = k ? (k > 0 ? " + " : " - ") + Math.abs(k) : "";
+    formula.dataset.latex = "y = " + factor + argument + "^2" + shift;
+    formula.textContent = "y = " + factor + argument + "²" + shift;
+    vertex.textContent = "顶点 (" + h + ", " + k + ")";
+    title.textContent = "二次函数图像，" + vertex.textContent + "，开口向" + (a > 0 ? "上" : "下");
+    renderInlineFormula(formula);
+
+    const yPixel = x => 90 - 25 * (a * (x - h) ** 2 + k);
+    const start = yPixel(-8);
+    const end = yPixel(8);
+    // A quadratic Bézier with x linear across the viewport matches this parabola.
+    const control = 2 * yPixel(0) - (start + end) / 2;
+    curve.setAttribute("d", "M0 " + start + " Q200 " + control + " 400 " + end);
+    point.setAttribute("cx", String(200 + 25 * h));
+    point.setAttribute("cy", String(90 - 25 * k));
+  }
+
+  panel.addEventListener("input", update);
+  update();
+}
+
+function renderInlineMath() {
+  const formulas = document.querySelectorAll(".inline-math[data-latex]");
+  if (!formulas.length) return;
+  function render() {
+    for (const formula of formulas) renderInlineFormula(formula);
+  }
+
+  function loadRenderer() {
+    if (window.katex) {
+      render();
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "./image-to-formula/vendor/katex/katex.min.js";
+    script.addEventListener("load", render, { once: true });
+    document.head.append(script);
+  }
+
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      loadRenderer();
+    }, { rootMargin: "240px" });
+    for (const formula of formulas) observer.observe(formula);
+  } else loadRenderer();
 }
 
 function revealOnScroll() {
@@ -241,7 +359,10 @@ function enableEdgeGlow() {
   document.querySelector("[data-motion-toggle]")?.addEventListener("click", clearGlow);
 }
 
-enableNavigationLens();
+enableSiteMenu();
+enablePreviewTabs();
+enableQuadraticPreview();
+renderInlineMath();
 revealOnScroll();
 animateHero();
 enableEdgeGlow();

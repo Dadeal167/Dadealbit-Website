@@ -1,0 +1,43 @@
+/* The palette's colors are registered as colors, so a newly picked palette is faded to rather than cut to. */
+@property --gj-1 { syntax: "<color>"; inherits: true; initial-value: #ffe052; }
+@property --gj-2 { syntax: "<color>"; inherits: true; initial-value: #ff9429; }
+@property --gj-3 { syntax: "<color>"; inherits: true; initial-value: #ff3342; }
+@property --gj-4 { syntax: "<color>"; inherits: true; initial-value: #ff47a8; }
+@property --gj-ink { syntax: "<color>"; inherits: true; initial-value: #2b1700; }
+
+/* The pill and its glow. The whole of it is what the pointer lights. */
+.widget { display: inline-flex; transition: --gj-1 .55s ease, --gj-2 .55s ease, --gj-3 .55s ease, --gj-4 .55s ease, --gj-ink .55s ease; }
+
+/* The waitlist page's pill (app/soon/page.module.css): 36px, near-black on white, near-white on black. */
+.button {
+  --cta: #0f0f0f; --word: #fff;
+  position: relative; display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border: 0; border-radius: 999px;
+  /* The pill's own color goes to the palette's second color as the light comes up, so the fade never passes through gray. */
+  background: color-mix(in oklch, var(--cta), var(--gj-2) calc(var(--lit, 0) * 100%));
+  font: inherit; font-size: 15px; line-height: 1; white-space: nowrap; cursor: pointer;
+  /* One tight ring of the brightest color holds the pill and its glow together. */
+  box-shadow: 0 0 calc(var(--lit, 0) * 12px) calc(var(--lit, 0) * 1px) color-mix(in srgb, var(--gj-1) calc(var(--lit, 0) * 85%), transparent);
+}
+:global(:root[data-theme="dark"]) .button { --cta: #ededed; --word: #0a0a0a; }
+.button:active { transform: scale(.97); }
+.button:focus-visible { outline: 3px solid color-mix(in oklab, var(--ul-fg) 22%, transparent); }
+/* The light inside: brightest under the pointer, running through the palette to the pill's rim, which is soft, not a line. */
+.fill { position: absolute; inset: 0; border-radius: inherit; opacity: var(--lit, 0); pointer-events: none;
+  background: radial-gradient(120% 220% at var(--x, 50%) var(--y, 50%), var(--gj-1) 0%, color-mix(in oklch, var(--gj-1), var(--gj-2)) 34%, var(--gj-2) 62%, var(--gj-3) 100%);
+  box-shadow: inset 0 0 4px 1px color-mix(in srgb, var(--gj-4) 75%, transparent), inset 0 0 10px 2px color-mix(in srgb, var(--gj-3) 55%, transparent); }
+.label { position: relative; color: color-mix(in oklch, var(--word), var(--gj-ink) calc(var(--lit, 0) * 100%)); }
+
+/* The pill and its glow share one box. The glow comes first in it and the pill after, so the pill is drawn over the
+   glow, and the glow is free to blend with the page under it. */
+.wrap { position: relative; display: inline-flex; }
+/* The glow: soft patches of the palette's colors around the pill (scene.tsx moves them), melted together by a blur.
+   Light cannot glow on white: pale color laid over a white page only looks like a stain. So on a white page the
+   patches are laid on as ink is, each darkening the page with its own color (multiply), stronger and more saturated,
+   and the palest color of each palette gives way to the deeper ones. On a dark page they add to it, as light does. */
+.aura { position: absolute; left: 50%; top: 50%; width: 0; height: 0; filter: blur(9px) saturate(1.6); opacity: var(--lit, 0); mix-blend-mode: multiply; pointer-events: none; }
+.aura i { position: absolute; left: 0; top: 0; border-radius: 50%; background: radial-gradient(closest-side, var(--c), color-mix(in srgb, var(--c) 55%, transparent) 55%, transparent); will-change: transform; }
+:global(:root:not([data-theme="dark"])) .aura i[data-pale] { --c: var(--gj-3); }
+:global(:root[data-theme="dark"]) .aura { filter: blur(10px); opacity: calc(var(--lit, 0) * .9); mix-blend-mode: screen; }
+:global(:root[data-theme="dark"]) .aura i { background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 85%, transparent), color-mix(in srgb, var(--c) 35%, transparent) 55%, transparent); }
+/* On white the tight ring is the palette's second color, which shows; its first is nearly white. */
+:global(:root:not([data-theme="dark"])) .button { box-shadow: 0 0 calc(var(--lit, 0) * 10px) calc(var(--lit, 0) * 1px) color-mix(in srgb, var(--gj-2) calc(var(--lit, 0) * 90%), transparent); }

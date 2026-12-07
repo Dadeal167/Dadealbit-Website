@@ -1,0 +1,200 @@
+/* The open card's sizes, the hover delays, the durations and the curve are measured from the reference (affectUI's Project
+   Card, its live page): 320 wide, 13px type, a 520ms unfold on cubic-bezier(.22, 1, .36, 1). The rest is ours: the pill it
+   rests as, a white panel on a tray a shade darker than the page, travelling portraits, a colour for every subtask. */
+.root, .root *, .root *::before, .root *::after { box-sizing: border-box; }
+.root {
+  --pc-ink: #111113;
+  --pc-text: rgb(17 17 19 / .62);
+  --pc-muted: rgb(17 17 19 / .46);
+  --pc-faint: rgb(17 17 19 / .27);
+  --pc-line: rgb(17 17 19 / .07);
+  --pc-surface: #fff;
+  --pc-tray: #f1f1f3;
+  --pc-shadow: 0 0 0 .5px rgb(17 17 19 / .05), 0 1px 1.5px rgb(17 17 19 / .05), 0 3px 8px -4px rgb(17 17 19 / .07);
+  --pc-focus: rgb(47 123 255 / .75);
+  /* Opening and closing: a little longer than the reference's 520ms and on a curve that starts more gently, so the card
+     glides open instead of jumping (the user asked for smoother, 2026-12-01). */
+  --pc-ease: cubic-bezier(.32, .72, 0, 1);
+  --pc-time: 660ms;
+  position: relative;
+  /* Closed, a pill as wide as its words: the name and the stage (both measured by the component; these are the first
+     frame's guesses) plus the ring, the spacing and the tray's edge. Open, the card. */
+  width: calc(var(--pc-name, 84px) + var(--pc-label, 48px) + 106px);
+  color: var(--pc-ink);
+  font-family: var(--ul-font, ui-sans-serif, system-ui, sans-serif);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+.root[data-ready] { transition: width var(--pc-time) var(--pc-ease); }
+.root[data-open] { width: 326px; }
+.root[data-dark] {
+  --pc-ink: #f4f4f6;
+  --pc-text: rgb(255 255 255 / .62);
+  --pc-muted: rgb(255 255 255 / .46);
+  --pc-faint: rgb(255 255 255 / .3);
+  --pc-line: rgb(255 255 255 / .08);
+  --pc-surface: #1c1c1f;
+  --pc-tray: #111113;
+  --pc-shadow: 0 0 0 .5px rgb(255 255 255 / .1), 0 1px 2px rgb(0 0 0 / .4);
+}
+:where(.root) button { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; cursor: pointer; }
+.root button:focus-visible { outline: 2px solid var(--pc-focus); outline-offset: 2px; }
+:where(.root) svg { display: block; flex: none; }
+.root b { font-weight: 500; color: var(--pc-ink); }
+
+/* The status colours: the word and its icon in the colour, on a wash of it. */
+.root [data-tone="violet"] { --pc-tag: #7c3aed; --pc-tag-bg: rgb(139 92 246 / .12); }
+.root [data-tone="amber"] { --pc-tag: #b45309; --pc-tag-bg: rgb(245 158 11 / .16); }
+.root [data-tone="blue"] { --pc-tag: #2563eb; --pc-tag-bg: rgb(47 123 255 / .11); }
+.root [data-tone="green"] { --pc-tag: #15803d; --pc-tag-bg: rgb(34 197 94 / .14); }
+.root[data-dark] [data-tone="violet"] { --pc-tag: #c4a5ff; --pc-tag-bg: rgb(167 139 250 / .2); }
+.root[data-dark] [data-tone="amber"] { --pc-tag: #f6c453; --pc-tag-bg: rgb(245 158 11 / .18); }
+.root[data-dark] [data-tone="blue"] { --pc-tag: #8fc0ff; --pc-tag-bg: rgb(77 141 255 / .2); }
+.root[data-dark] [data-tone="green"] { --pc-tag: #6fdc9a; --pc-tag-bg: rgb(34 197 94 / .18); }
+
+/* One object: a pill whose corners tighten as it grows into the card. The tray is its edge while it is closed and the
+   ground of its last row once it is open. */
+.tray { padding: 3px; border-radius: 22px; background: var(--pc-tray); transition: border-radius var(--pc-time) var(--pc-ease); }
+.panel { border-radius: 19px; background: var(--pc-surface); box-shadow: var(--pc-shadow); transition: border-radius var(--pc-time) var(--pc-ease); }
+.root[data-open] .tray { border-radius: 13px; }
+.root[data-open] .panel { border-radius: 10px; }
+.sizer { position: absolute; display: flex; visibility: hidden; pointer-events: none; font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; }
+
+/* What unfolds: a grid row growing from nothing to its content's height while the content fades in. Opening, the fade
+   starts 140ms in and takes 480ms; closing, it fades over 340ms while the row is still shutting. */
+.fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--pc-time) var(--pc-ease), opacity 340ms ease; }
+.fold > * { min-height: 0; overflow: hidden; }
+/* What unfolds under the head keeps the open card's width from the first frame and is uncovered from its middle as the
+   pill widens, so no line is ever re-set on the way. */
+.wide { grid-template-columns: 320px; justify-content: center; overflow: clip; }
+.root[data-open] .fold:not(.pick), .pick[data-open] { grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows var(--pc-time) var(--pc-ease), opacity 480ms ease 140ms; }
+
+/* The head: the ring, the name and the stage, hugging the pill's edge while it is closed and given room as it opens. It
+   stands over the list, so a portrait on its way to a row is never behind it. */
+.head { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 3px 9px 3px 3px; transition: padding var(--pc-time) var(--pc-ease); }
+.root[data-open] .head { padding: 12px; }
+.toggle { position: absolute; inset: 0; border-radius: inherit; }
+.head > :not(.toggle) { position: relative; pointer-events: none; }
+.root[data-open] :is(.status, .member, .slice) { pointer-events: auto; }
+
+.ring { display: grid; flex: none; place-items: center; width: 32px; height: 32px; }
+.ring > *, .spin > * { grid-area: 1 / 1; }
+.spin { display: grid; place-items: center; }
+/* A segment waits as a pale tint of its own colour and firms and thickens under the mouse. Once its subtask is ticked a
+   full-colour copy draws itself along the arc over it, swelling a little on the way, and draws back out when unticked. */
+.slice { cursor: pointer; transition: opacity 220ms ease; }
+.slice[data-dim] { opacity: .3; }
+.seg, .fill { fill: none; stroke: var(--pc-c); stroke-width: 3; stroke-linecap: round; }
+.seg { stroke-opacity: .2; transition: stroke-opacity 220ms ease, stroke-width 240ms var(--pc-ease); }
+.slice[data-hot] .seg { stroke-width: 4.25; stroke-opacity: .5; }
+.fill { pointer-events: none; stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset 360ms var(--pc-ease), opacity 100ms ease 260ms, stroke-width 240ms var(--pc-ease); }
+.slice[data-done] .fill { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset 560ms var(--pc-ease), opacity 0s, stroke-width 240ms var(--pc-ease); }
+.slice[data-hot] .fill { stroke-width: 4.25; }
+.slice[data-fresh] .fill { animation: pc-swell 640ms var(--pc-ease); }
+.spin svg { overflow: visible; }
+/* The ending. The last tick sends the ring round once; on the way its five segments melt into one ring that runs through
+   all their colours, and a check takes the number's place. */
+.ring[data-cheer] .spin { animation: pc-turn 1100ms cubic-bezier(.3, .1, .2, 1) 260ms both; }
+.whole { width: 32px; height: 32px; border-radius: 50%; opacity: 0; pointer-events: none; mask: radial-gradient(circle, transparent 10.6px, #000 11.1px, #000 13.9px, transparent 14.4px); -webkit-mask: radial-gradient(circle, transparent 10.6px, #000 11.1px, #000 13.9px, transparent 14.4px); transition: opacity 260ms ease; }
+.ring[data-all] .whole { opacity: 1; transition: opacity 620ms ease 460ms; }
+.all { animation: pc-pop 320ms var(--pc-ease) both; }
+.all path { stroke: var(--pc-ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: pc-draw 460ms var(--pc-ease) 240ms both; }
+/* The number pops each time it changes, out of a blur. */
+.count { font-size: 12px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; animation: pc-pop 320ms var(--pc-ease) both; }
+
+.titles { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-width: 0; }
+.name { overflow: hidden; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+/* The stage: its icon and its name on a wash of its colour. The name's box is as wide as the measured word and eases to
+   the next one's width, while the words themselves swap through a blur. */
+/* While the card is a pill its stage is a round tag too, a little wider at the ends; it squares off as the card opens. */
+.status { display: inline-flex; flex: none; align-items: center; gap: 5px; height: 20px; margin-left: 4px; padding: 0 8px 0 7px; border-radius: 10px; background: var(--pc-tag-bg); font-size: 12px; line-height: 16px; font-weight: 500; color: var(--pc-tag); white-space: nowrap; transition: box-shadow 160ms, background-color 320ms ease, color 320ms ease, border-radius var(--pc-time) var(--pc-ease), padding var(--pc-time) var(--pc-ease); }
+.root[data-open] .status { border-radius: 6px; padding: 0 6px 0 5px; }
+.glyph { display: block; animation: pc-pop 320ms var(--pc-ease) both; }
+.words { display: grid; width: var(--pc-label, 48px); }
+.root[data-ready] .words { transition: width 360ms var(--pc-ease); }
+.root[data-open] .status:hover, .status[aria-expanded="true"] { box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--pc-tag) 38%, transparent); }
+
+/* The people: a second line that opens under the name as the pill becomes the card. It is not clipped, since a portrait
+   leaves it for a row. */
+.people { display: flex; align-items: flex-end; height: 0; opacity: 0; transition: height var(--pc-time) var(--pc-ease), opacity 300ms ease; }
+.root[data-open] .people { height: 21px; opacity: 1; transition: height var(--pc-time) var(--pc-ease), opacity 480ms ease 140ms; }
+.member { border-radius: 50%; transition: transform 240ms var(--pc-ease), opacity 220ms ease; }
+.member + .member { margin-left: -4px; }
+.member[data-on] { z-index: 1; transform: scale(1.1); }
+.member[data-off] { opacity: .4; }
+/* A portrait, drawn a third larger than its circle and a little high, so the face fills it at this size. */
+.face { display: block; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--pc-tray) 50% 24% / 132% no-repeat; box-shadow: 0 0 0 1.5px var(--pc-surface); pointer-events: none; transition: box-shadow 200ms; }
+.member[aria-pressed="true"] .face { box-shadow: 0 0 0 1.5px var(--pc-surface), 0 0 0 2.5px var(--pc-focus); }
+
+.body { padding: 0 12px; }
+/* The status options unfold in place, between the head and the list. The clip reaches the card's edges so no ring is cut. */
+.clip { margin: 0 -12px; }
+.options { display: flex; flex-wrap: wrap; gap: 3px; padding: 1px 12px 12px; }
+.option { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 24px; padding: 0 5px 0 4px; border-radius: 6px; background: var(--pc-tag-bg); font-size: 12px; line-height: 16px; font-weight: 500; color: var(--pc-tag); white-space: nowrap; transition: box-shadow 120ms ease-out, filter 120ms ease-out; }
+.option:hover { box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--pc-tag) 30%, transparent); }
+.option[aria-checked="true"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc-tag) 55%, transparent); }
+
+.tasks { margin: 0; padding: 6px 0; border-top: .5px solid var(--pc-line); list-style: none; }
+/* A row is 12px wider than the text column, so its wash has room on both sides. */
+.task { display: flex; align-items: center; gap: 10px; width: calc(100% + 12px); height: 32px; margin: 0 -6px; padding: 0 6px; border-radius: 6px; transition: background-color 90ms ease-out, color 200ms, opacity 220ms; }
+.task[data-dim] { opacity: .35; }
+.task[aria-checked="true"] { color: var(--pc-muted); }
+/* Ticked just now: a line of the subtask's colour runs through the words, then lets go of them. The row itself takes no colour. */
+.text { position: relative; }
+.text::after { content: ""; position: absolute; left: -1px; right: -1px; top: calc(50% + .5px); height: 1.25px; border-radius: 1px; background: var(--pc-c); opacity: 0; transform: scaleX(0); transform-origin: 0 50%; }
+.task[data-fresh] .text::after { animation: pc-strike 820ms var(--pc-ease) both; }
+.label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The people a subtask belongs to appear at the end of its row, in place: out of a blur, growing a touch, nothing travels.
+   They come in slowly enough that running the mouse down the list reads as a soft wave, not a row of faces blinking, and
+   a second person follows the first a moment later. */
+.faces { display: flex; flex: none; }
+.faces .face + .face { margin-left: -5px; }
+.task .face { opacity: 0; transform: scale(.7); filter: blur(3px); transition: opacity 320ms ease, transform 420ms var(--pc-ease), filter 320ms ease; }
+.task:is([data-hot], :focus-visible) .face { opacity: 1; transform: none; filter: none; transition: opacity 360ms ease, transform 520ms var(--pc-ease), filter 360ms ease; }
+.task:is([data-hot], :focus-visible) .face + .face { transition-delay: 70ms; }
+/* The tick: an empty circle, a disc of the subtask's colour springing out of its middle a touch past its size, and the
+   check drawn across it a moment later. Ticked just now, a ring of the colour spreads from it and fades, and a few sparks fly. */
+.task svg { overflow: visible; }
+.circle { stroke: var(--pc-faint); stroke-width: 1.1; transition: stroke 160ms; }
+.task[data-hot] .circle { stroke: var(--pc-c); }
+.disc { fill: var(--pc-c); transform-origin: 8px 8px; transform: scale(0); transition: transform 240ms var(--pc-ease); }
+.check { stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 9; stroke-dashoffset: 9; transition: stroke-dashoffset 180ms ease; }
+.task[aria-checked="true"] .disc { transform: scale(1); transition: transform 460ms cubic-bezier(.3, 1.55, .5, 1); }
+.task[aria-checked="true"] .check { stroke-dashoffset: 0; transition: stroke-dashoffset 300ms var(--pc-ease) 110ms; }
+.burst { fill: none; stroke: var(--pc-c); stroke-width: 1.5; opacity: 0; transform-origin: 8px 8px; }
+.task[data-fresh] .burst { animation: pc-burst 620ms var(--pc-ease) both; }
+.spark { fill: var(--pc-c); opacity: 0; transform-origin: 8px 8px; }
+.task[data-fresh] .spark { animation: pc-spark 620ms cubic-bezier(.2, .7, .3, 1) 40ms both; }
+
+/* The last row sits on the tray, under the panel. */
+.foot { display: flex; align-items: center; gap: 8px; height: 41px; padding: 1px 6px 0 12px; }
+/* Every line stands in the same place; the box is taller than a line so a line on its way in or out is not cut. */
+.caption { display: grid; flex: 1; min-width: 0; height: 32px; align-content: center; overflow: hidden; font-size: 12px; line-height: 16px; color: var(--pc-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* A new line rises into place out of a blur while the one before it blurs away upward. */
+.swap > span, .words > span { grid-area: 1 / 1; justify-self: start; animation: pc-rise 340ms var(--pc-ease) both; }
+.swap > span[data-out], .words > span[data-out] { animation: pc-leave 200ms ease-in both; }
+.action { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 8px; border-radius: 6px; font-weight: 500; transition: background-color 160ms; }
+.action:hover { background: rgb(128 128 138 / .14); }
+.action svg { transition: transform 220ms var(--pc-ease); }
+.action:hover svg { transform: translateX(2px); }
+
+/* What the card starts with is simply there: only a change animates. */
+.root [data-still] { animation: none; }
+
+@keyframes pc-swell { 45% { stroke-width: 4.7; } }
+@keyframes pc-turn { to { transform: rotate(360deg); } }
+@keyframes pc-strike { 0% { opacity: 1; transform: scaleX(0); } 42% { opacity: 1; transform: scaleX(1); } 68% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
+@keyframes pc-burst { 0% { opacity: .6; transform: scale(.9); } 100% { opacity: 0; transform: scale(2.15); } }
+@keyframes pc-spark { 0% { opacity: 0; transform: rotate(var(--pc-turn)) translateY(-5px) scale(.5); } 25% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--pc-turn)) translateY(var(--pc-far)) scale(1); } }
+@keyframes pc-draw { from { stroke-dashoffset: 1; } }
+@keyframes pc-rise { from { opacity: 0; transform: translateY(6px); filter: blur(3px); } }
+@keyframes pc-leave { to { opacity: 0; transform: translateY(-6px); filter: blur(3px); } }
+@keyframes pc-pop { from { opacity: 0; transform: translateY(3px) scale(.8); filter: blur(3px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .root *, .root *::before, .root *::after { animation: none !important; transition: none !important; }
+}

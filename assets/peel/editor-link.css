@@ -1,0 +1,20 @@
+.peel-editor-action {
+  display: inline-flex;
+  align-self: center;
+  margin-inline-end: 1.375rem;
+}
+
+[data-editor-peel] { text-decoration: none; }
+
+[data-editor-peel]:not([data-peel-ready]) {
+  display: grid;
+  place-items: center;
+  width: 220px;
+  height: 84px;
+  border-radius: 999px;
+  background: linear-gradient(#4f7bff, #2b59ea);
+  color: #fff;
+  font: 600 24px/1 ui-sans-serif, system-ui, sans-serif;
+}
+
+.motion-paused [data-editor-peel] { transition: none; }

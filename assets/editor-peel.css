@@ -1,0 +1,24 @@
+/*! UI Library — https://uilibrary.dev/lab/peel/code/raw
+MIT License
+
+Copyright (c) 2026 UI Library
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+.i,.i *,.i *:before,.i *:after{box-sizing:border-box}.i{--k-fg: #111113;--k-fg-2: #6b6b73;--k-off: #dcdce1;--k-surface: #fff;--k-tray: #f1f1f3;--k-ease: cubic-bezier(.22, 1, .36, 1);--k-pop: linear(0, .0236, .0855, .1735, .2771, .3878, .4988, .6052, .7031, .7903, .8655, .9282, .9788, 1.0178, 1.0464, 1.0658, 1.0775, 1.0828, 1.0831, 1.0796, 1.0733, 1.0652, 1.0562, 1.0469, 1.0378, 1.0292, 1.0214, 1.0145, 1.0087, 1.004, 1.0002, .9973, .9953, .994, .9933, .993, .9932, .9936, .9942, .9949, .9957, .9964, .9972, .9979, 1);position:relative;display:inline-block;color:var(--k-fg);font-family:var(--ul-font, ui-sans-serif, system-ui, sans-serif);font-size:13px;line-height:20px;letter-spacing:-.005em;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}.o{display:inline-grid;white-space:pre;font-kerning:none}.t{grid-area:1 / 1;display:inline-flex}.a{display:inline-block;transition:scale var(--k-snap-ms) var(--k-snap),opacity .2s ease,filter .22s ease;transition-delay:calc(var(--i) * 12ms)}.t[data-new] .a{@starting-style{opacity:0;filter:blur(5px);scale:.55}}.t[data-out] .a{opacity:0;filter:blur(5px);scale:.55;transition:scale .2s cubic-bezier(.4,0,1,1),opacity .13s ease,filter .15s ease;transition-delay:0s}.p{display:inline-flex;line-height:1;font-variant-numeric:tabular-nums}.l{display:inline-block;height:1em;overflow:hidden;transition:opacity .3s;@starting-style{opacity:0}}.n{display:grid;translate:0 calc(var(--d) * -1em);transition:translate .6s var(--k-pop)}.n>span{height:1em}.d{position:fixed;inset:0;z-index:2;width:100%;height:100%;display:block;pointer-events:none}@media(prefers-reduced-motion:reduce){.a,.t[data-out] .a,.n{transition:none}}.e{--spring: linear(0, .0236, .0855, .1735, .2771, .3878, .4988, .6052, .7031, .7903, .8655, .9282, .9788, 1.0178, 1.0464, 1.0658, 1.0775, 1.0828, 1.0831, 1.0796, 1.0733, 1.0652, 1.0562, 1.0469, 1.0378, 1.0292, 1.0214, 1.0145, 1.0087, 1.004, 1.0002, .9973, .9953, .994, .9933, .993, .9932, .9936, .9942, .9949, .9957, .9964, .9972, .9979, 1);position:relative;display:grid;place-items:center;width:220px;height:84px;padding:0;border:0;border-radius:999px;background:linear-gradient(#4f7bff,#2b59ea);color:#fff;font-family:var(--ul-font, ui-sans-serif, system-ui, sans-serif);font-size:24px;font-weight:600;line-height:1;letter-spacing:-.2px;cursor:pointer;--rim: inset 0 0 0 1.5px #2443b5;box-shadow:var(--rim),inset 0 2.5px 0 -1px #ffffff38,0 1px 1px #141e5024,0 8px 18px -8px #2a58e98c;transition:scale .55s var(--spring),box-shadow .3s ease;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;user-select:none}.e[data-pressed]{scale:.965;box-shadow:var(--rim),inset 0 2.5px 0 -1px #ffffff38,0 1px 1px #141e5024,0 4px 9px -5px #2a58e980;transition:scale .12s cubic-bezier(.3,.7,.4,1),box-shadow .12s ease}.e[data-plain]{box-shadow:inset 0 1px #ffffff42,inset 0 -1px #0c1e7838,0 1px 1px #141e5024,0 8px 18px -8px #2a58e98c}.e[data-plain][data-pressed]{box-shadow:inset 0 1px #ffffff42,inset 0 -1px #0c1e7838,0 1px 1px #141e5024,0 4px 9px -5px #2a58e980}.e:focus-visible{outline:2px solid #2b59ea;outline-offset:4px}.b{position:absolute;inset:0;z-index:3;display:block;width:100%;height:100%;border-radius:28px;pointer-events:none}.r,.r *{cursor:grab!important}.s,.s *{cursor:grabbing!important}@media(prefers-reduced-motion:reduce){.e,.e[data-pressed]{transition:none}}.peel-editor-action{display:inline-flex;align-self:center;margin-inline-end:1.375rem}[data-editor-peel]{text-decoration:none}[data-editor-peel]:not([data-peel-ready]){display:grid;place-items:center;width:220px;height:84px;border-radius:999px;background:linear-gradient(#4f7bff,#2b59ea);color:#fff;font:600 24px/1 ui-sans-serif,system-ui,sans-serif}.motion-paused [data-editor-peel]{transition:none}
