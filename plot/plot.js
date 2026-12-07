@@ -628,6 +628,10 @@ canvas.addEventListener('pointerleave', () => { cursor = null; showCoordinates()
 
 $('#expression-form').addEventListener('submit', (event) => {
   event.preventDefault()
+  addExpression()
+})
+
+function addExpression() {
   expressionError.hidden = true
   try {
     const { kind, name, ...fields } = parsePlotInput(expressionInput.value, values())
@@ -653,7 +657,7 @@ $('#expression-form').addEventListener('submit', (event) => {
     expressionError.textContent = error.message
     expressionError.hidden = false
   }
-})
+}
 
 function updateExpressionPreview() {
   const text = expressionInput.value.trim()
@@ -946,7 +950,7 @@ function validatePlotState(state) {
 
 function initializeEmbeddedPlot(event) {
   if (event.origin !== plotOrigin || event.source !== window.parent || event.data?.type !== 'dadealbit:plot:init' || embeddedReady) return
-  const { state } = event.data
+  const { state, expression } = event.data
   if (state !== null) {
     let loadedPlot
     try { if (fitsStateLimit(state)) loadedPlot = validatePlotState(JSON.parse(state)) } catch { /* 无效的图形数据。 */ }
@@ -968,6 +972,11 @@ function initializeEmbeddedPlot(event) {
   updateRanges()
   embeddedReady = true
   savePlotButton.disabled = !view
+  if (state === null && typeof expression === 'string' && expression.trim()) {
+    expressionInput.value = expression
+    addExpression()
+    if (!expressionError.hidden) updateExpressionPreview()
+  }
 }
 
 function saveEmbeddedPlot() {
