@@ -184,7 +184,6 @@ function animateHero() {
   const context = canvas?.getContext("2d");
   if (!context) return;
 
-  const toggle = document.querySelector("[data-motion-toggle]");
   const preview = canvas.closest(".preview");
   const lights = [
     { color: "142, 183, 255", x: .70, y: .34, phase: .2, opacity: .31 },
@@ -201,7 +200,6 @@ function animateHero() {
   let animationFrame = 0;
   let lastPaint = null;
   let visible = true;
-  let paused = false;
 
   function draw() {
     context.clearRect(0, 0, width, height);
@@ -222,7 +220,7 @@ function animateHero() {
     });
   }
 
-  const canAnimate = () => visible && !paused && !motionPreference.matches && !document.hidden;
+  const canAnimate = () => visible && !motionPreference.matches && !document.hidden;
 
   function schedule() {
     if (canAnimate() && !animationFrame) animationFrame = requestAnimationFrame(tick);
@@ -262,10 +260,7 @@ function animateHero() {
   }
 
   function applyMotionSettings() {
-    const disabled = paused || motionPreference.matches;
-    document.documentElement.classList.toggle("motion-paused", disabled);
-    toggle.hidden = motionPreference.matches;
-    toggle.textContent = paused ? "播放动效" : "暂停动效";
+    const disabled = motionPreference.matches;
     window.websitePointer?.apply(!disabled && finePointer.matches);
     if (disabled) {
       clearTilt();
@@ -283,10 +278,6 @@ function animateHero() {
     directionY = 2 * (event.clientY - bounds.top) / bounds.height - 1;
   }, { passive: true });
   preview.addEventListener("pointerleave", clearTilt);
-  toggle.addEventListener("click", () => {
-    paused = !paused;
-    applyMotionSettings();
-  });
   motionPreference.addEventListener("change", applyMotionSettings);
   finePointer.addEventListener("change", applyMotionSettings);
   document.addEventListener("visibilitychange", schedule);
@@ -325,7 +316,6 @@ function enableEdgeGlow() {
     const card = event.target.closest("[data-edge-glow]");
     if (card !== activeCard) clearGlow();
     if (!card || !finePointer.matches || motionPreference.matches ||
-      document.documentElement.classList.contains("motion-paused") ||
       (event.pointerType !== "mouse" && event.pointerType !== "pen")) {
       clearGlow();
       return;
@@ -356,7 +346,6 @@ function enableEdgeGlow() {
   window.addEventListener("scroll", clearGlow, { passive: true });
   motionPreference.addEventListener("change", clearGlow);
   finePointer.addEventListener("change", clearGlow);
-  document.querySelector("[data-motion-toggle]")?.addEventListener("click", clearGlow);
 }
 
 enableSiteMenu();

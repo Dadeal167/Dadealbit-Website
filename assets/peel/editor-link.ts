@@ -2,8 +2,6 @@ import { Sheet } from "./ui-library/peel/sheet";
 import styles from "./ui-library/peel/peel.module.css";
 import "./editor-link.css";
 
-const root = document.documentElement;
-const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const layoutReady = document.fonts?.ready ?? Promise.resolve();
 
 // The UI Library film attaches to any element. These actions use native links for navigation.
@@ -31,24 +29,5 @@ for (const room of document.querySelectorAll<HTMLElement>("[data-peel-room]")) {
   room.append(canvas);
   const sheet = new Sheet();
   sheet.add(link);
-  let unmount: (() => void) | undefined;
-
-  function syncSiteMotion() {
-    // The OS setting still uses the original component's reduced-motion CSS.
-    const paused = root.classList.contains("motion-paused") && !motionPreference.matches;
-    if (paused) {
-      unmount?.();
-      unmount = undefined;
-      canvas.hidden = true;
-    } else if (!unmount) {
-      canvas.hidden = false;
-      unmount = sheet.mount(canvas);
-    }
-  }
-
-  void layoutReady.then(() => {
-    syncSiteMotion();
-    new MutationObserver(syncSiteMotion).observe(root, { attributeFilter: ["class"] });
-    motionPreference.addEventListener("change", syncSiteMotion);
-  });
+  void layoutReady.then(() => sheet.mount(canvas));
 }

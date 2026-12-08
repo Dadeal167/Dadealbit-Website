@@ -12,11 +12,3 @@
     grid-template-columns: calc(100cqw - 6px);
   }
 }
-
-.motion-paused [data-quickstart-card],
-.motion-paused [data-quickstart-card] *,
-.motion-paused [data-quickstart-card] *::before,
-.motion-paused [data-quickstart-card] *::after {
-  animation: none !important;
-  transition: none !important;
-}

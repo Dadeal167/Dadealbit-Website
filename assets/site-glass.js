@@ -1,9 +1,4 @@
 const glassMotionPreference = matchMedia("(prefers-reduced-motion: reduce)");
-const glassRoot = document.documentElement;
-
-function glassMotionEnabled() {
-  return !glassMotionPreference.matches && !glassRoot.classList.contains("motion-paused");
-}
 
 function addGlassLens(group) {
   const tracksSelection = group.dataset.glassLens === "selection";
@@ -74,7 +69,7 @@ function addGlassHighlights() {
   document.addEventListener("pointermove", (event) => {
     const next = event.target.closest("[data-glass-controls] > :is(a, button):not(:disabled)");
     if (next !== control) clear();
-    if (!next || !glassMotionEnabled() || (event.pointerType !== "mouse" && event.pointerType !== "pen")) return;
+    if (!next || glassMotionPreference.matches || (event.pointerType !== "mouse" && event.pointerType !== "pen")) return;
     control = next;
     pointerX = event.clientX;
     pointerY = event.clientY;
@@ -94,7 +89,6 @@ function addGlassHighlights() {
   window.addEventListener("blur", clear);
   window.addEventListener("scroll", clear, { passive: true });
   glassMotionPreference.addEventListener("change", clear);
-  document.querySelector("[data-motion-toggle]")?.addEventListener("click", clear);
 }
 
 function addGlassRange(range) {
