@@ -1,0 +1,21 @@
+.home-eye-tracker {
+  position: fixed;
+  z-index: 2;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  width: clamp(2.75rem, 6vw, 4rem);
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 8px rgb(var(--shadow-ink) / 16%));
+}
+.home-eye-tracker__body {
+  fill: var(--paper, white);
+  stroke: var(--line, #dedbef);
+  stroke-width: 1.5;
+}
+.home-eye-tracker__eyes { fill: var(--accent, #343b8a); }
+@media (max-width: 40rem), (pointer: coarse) {
+  .home-eye-tracker { display: none; }
+}
+.home-page:has(.account-dialog[open], .site-menu:popover-open) .home-eye-tracker { visibility: hidden; }
+@media print { .home-eye-tracker { display: none; } }

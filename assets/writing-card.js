@@ -1,4 +1,4 @@
-import { readWritingPeriods, syncWritingTotal } from "./writing-stats.js?v=2";
+import { readLocalWritingCount, readWritingPeriods, syncWritingTotal } from "./writing-stats.js?v=3";
 
 const rangeCaptions = {
   day: "今天同步的新增字数",
@@ -80,19 +80,24 @@ export function createWritingCard(card) {
   const output = card.querySelector("[data-writing-count]");
   const status = card.querySelector("[data-writing-status]");
   const syncButton = card.querySelector("[data-writing-sync]");
+  const retryButton = card.querySelector("[data-writing-retry]");
   const renderCount = createRollingCount(output);
 
   let client;
   let userId;
   let requestId = 0;
+  let activeRequest;
   let activeTab = tabs.find((tab) => tab.dataset.writingRange === "total");
   let periods = null;
+  let localTotal = null;
 
   function renderMetric() {
     const range = activeTab.dataset.writingRange;
     const value = periods?.[range];
-    caption.textContent = periods && value == null ? "分时统计尚未启用" : rangeCaptions[range];
-    renderCount(value);
+    const showLocal = range === "total" && value == null && localTotal != null;
+    caption.textContent = showLocal ? "本浏览器的草稿字数"
+      : periods && value == null ? "分时统计暂不可用" : rangeCaptions[range];
+    renderCount(showLocal ? localTotal : value);
   }
 
   function select(tab) {
@@ -159,35 +164,56 @@ export function createWritingCard(card) {
   async function refresh(sync = false) {
     if (!userId) return;
     const id = ++requestId;
+    activeRequest?.abort();
+    activeRequest = new AbortController();
+    const signal = AbortSignal.any([activeRequest.signal, AbortSignal.timeout(12000)]);
     syncButton.disabled = true;
+    retryButton.disabled = true;
     status.textContent = sync ? "正在同步本机字数…" : "正在读取写作统计…";
     let result;
+    const localCount = readLocalWritingCount(signal).catch((error) => {
+      if (sync) throw error;
+      return null;
+    });
+    // A local count can still be displayed when the cloud API is unavailable.
+    void localCount.then((count) => {
+      if (id !== requestId) return;
+      localTotal = count;
+      renderMetric();
+    }, () => {});
 
     try {
-      if (sync) result = await syncWritingTotal(client, userId);
+      if (sync) result = await syncWritingTotal(client, userId, signal, localCount);
       if (id !== requestId) return;
-      const next = await readWritingPeriods(client, result?.total);
+      const next = await readWritingPeriods(client, result?.total, signal);
       if (id !== requestId) return;
       periods = next;
       renderMetric();
-      status.textContent = sync ? (result.synced ? "本机字数已同步。" : "此浏览器暂无可同步的草稿。") : "";
+      const message = sync ? (result.synced ? "本机字数已同步。" : "此浏览器暂无可同步的草稿。") : "";
+      status.textContent = next.day == null ? [message, "分时统计暂不可用。"].filter(Boolean).join(" ") : message;
+      retryButton.hidden = next.day != null;
     } catch (error) {
       if (id !== requestId) return;
-      if (result) {
-        periods = { total: result.total };
+      retryButton.hidden = false;
+      if (result?.synced) {
+        periods = { ...periods, total: result.total };
         renderMetric();
-        status.textContent = "已读取总字数，暂时无法刷新分时统计。";
+        status.textContent = "本机字数已同步，暂时无法刷新分时统计。";
       } else if (error?.code === "PGRST202") {
         status.textContent = "写作统计尚未启用。";
       } else {
         status.textContent = sync ? "本机字数未能同步，请稍后重试。" : "暂时无法读取写作统计。";
       }
     } finally {
-      if (id === requestId) syncButton.disabled = false;
+      if (id === requestId) {
+        syncButton.disabled = false;
+        retryButton.disabled = false;
+      }
     }
   }
 
   syncButton.addEventListener("click", () => void refresh(true));
+  retryButton.addEventListener("click", () => void refresh());
   window.addEventListener("pageshow", (event) => {
     if (event.persisted && userId && !syncButton.disabled) void refresh();
   });
@@ -197,10 +223,13 @@ export function createWritingCard(card) {
       client = nextClient;
       if (userId === nextUserId) return;
       userId = nextUserId;
+      activeRequest?.abort();
       const sessionRequest = ++requestId;
       periods = null;
+      localTotal = null;
       card.hidden = !userId;
       syncButton.disabled = true;
+      retryButton.hidden = true;
       status.textContent = "";
       select(tabs.find((tab) => tab.dataset.writingRange === "total"));
       renderMetric();

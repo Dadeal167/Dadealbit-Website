@@ -1,4 +1,4 @@
-import { createWritingCard } from "./writing-card.js";
+import { createWritingCard } from "./writing-card.js?v=2";
 
 const projectUrl = "https://gxffairwqnjhmvxbxqtj.supabase.co";
 const publishableKey = "sb_publishable__TqmJLS8gP16RgcMsnAb1Q_4nddNQGB";
@@ -13,7 +13,9 @@ const signInPanel = dialog.querySelector("[data-account-sign-in]");
 const githubButton = dialog.querySelector("[data-account-github]");
 const emailForm = dialog.querySelector("[data-account-email-form]");
 const emailInput = emailForm.elements.namedItem("email");
-const emailButton = emailForm.querySelector('button[type="submit"]');
+const passwordInput = emailForm.elements.namedItem("password");
+const passwordButton = emailForm.querySelector('button[type="submit"]');
+const emailLinkButton = emailForm.querySelector("[data-account-email-link]");
 const sessionPanel = dialog.querySelector("[data-account-session]");
 const identity = dialog.querySelector("[data-account-identity]");
 const signOutButton = dialog.querySelector("[data-account-sign-out]");
@@ -71,6 +73,8 @@ function authError(error, fallback) {
     case "over_email_send_rate_limit":
     case "over_request_rate_limit": return "请求太频繁，请稍后再试。";
     case "email_address_not_authorized": return "邮件服务目前只向获准的邮箱发送链接。";
+    case "invalid_credentials": return "邮箱或密码不正确。也可以使用邮箱登录链接。";
+    case "email_not_confirmed": return "请先确认邮箱，或使用邮箱登录链接。";
     case "provider_disabled": return "GitHub 登录暂未启用。";
     case "signup_disabled": return "目前暂停新账号注册。";
     default: return fallback;
@@ -90,6 +94,7 @@ function renderSession(client, user) {
   if (!changed) return;
 
   emailInput.value = "";
+  passwordInput.value = "";
   showStatus("");
 }
 
@@ -126,38 +131,54 @@ openButton.addEventListener("click", () => {
   void initialize().catch(() => showStatus("暂时无法连接登录服务，请重试。", true));
 });
 
-githubButton.addEventListener("click", async () => {
-  githubButton.disabled = true;
-  showStatus("正在打开 GitHub 登录…");
+async function submitSignIn(progress, fallback, action) {
+  const buttons = [githubButton, passwordButton, emailLinkButton];
+  if (buttons.some((button) => button.disabled)) return;
+  for (const button of buttons) button.disabled = true;
+  showStatus(progress);
   try {
     const client = await initialize();
+    await action(client);
+  } catch (error) {
+    showStatus(authError(error, fallback), true);
+  } finally {
+    for (const button of buttons) button.disabled = false;
+  }
+}
+
+githubButton.addEventListener("click", () => {
+  void submitSignIn("正在打开 GitHub 登录…", "暂时无法打开 GitHub 登录，请重试。", async (client) => {
     const { error } = await client.auth.signInWithOAuth({ provider: "github", options: { redirectTo } });
     if (error) throw error;
-  } catch (error) {
-    showStatus(authError(error, "暂时无法打开 GitHub 登录，请重试。"), true);
-  } finally {
-    githubButton.disabled = false;
-  }
+  });
 });
 
-emailForm.addEventListener("submit", async (event) => {
+emailForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  emailButton.disabled = true;
-  showStatus("正在发送登录链接…");
-  try {
-    const client = await initialize();
+  const email = emailInput.value.trim();
+  const password = passwordInput.value;
+  void submitSignIn("正在登录…", "暂时无法登录，请重试。", async (client) => {
+    const { data, error } = await client.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    renderSession(client, data.user);
+    signOutButton.focus();
+  });
+});
+
+emailLinkButton.addEventListener("click", () => {
+  if (!emailInput.reportValidity()) return;
+  const email = emailInput.value.trim();
+  void submitSignIn("正在发送登录链接…", "登录链接未能发送，请检查邮箱地址后重试。", async (client) => {
     const { error } = await client.auth.signInWithOtp({
-      email: emailInput.value.trim(),
+      email,
       options: { emailRedirectTo: redirectTo },
     });
     if (error) throw error;
     showStatus("请查收邮件，在这个浏览器打开一次性登录链接。");
-  } catch (error) {
-    showStatus(authError(error, "登录链接未能发送，请检查邮箱地址后重试。"), true);
-  } finally {
-    emailButton.disabled = false;
-  }
+  });
 });
+
+dialog.addEventListener("close", () => { passwordInput.value = ""; });
 
 signOutButton.addEventListener("click", async () => {
   signOutButton.disabled = true;

@@ -22,22 +22,35 @@ function countMarkdown(markdown) {
   return count;
 }
 
-function readIndexedWritingCount() {
+function readIndexedWritingCount(signal) {
   if (!globalThis.indexedDB) return Promise.resolve(null);
 
   return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
     const request = indexedDB.open(DRAFT_DATABASE);
+    const cancel = () => reject(signal.reason);
+    signal.addEventListener("abort", cancel, { once: true });
+    const finish = () => signal.removeEventListener("abort", cancel);
     let missing = false;
 
     request.onupgradeneeded = () => {
       missing = true;
       request.transaction.abort();
     };
-    request.onerror = () => missing ? resolve(null) : reject(request.error);
+    request.onerror = () => {
+      finish();
+      if (missing) resolve(null);
+      else reject(request.error);
+    };
     request.onblocked = () => reject(new Error("暂时无法读取浏览器草稿。"));
     request.onsuccess = () => {
       const database = request.result;
+      if (signal.aborted) {
+        database.close();
+        return;
+      }
       if (!database.objectStoreNames.contains(DRAFT_STORE)) {
+        finish();
         database.close();
         reject(new Error("无法读取浏览器草稿表。"));
         return;
@@ -60,16 +73,22 @@ function readIndexedWritingCount() {
         cursor.continue();
       };
       transaction.oncomplete = () => {
+        finish();
         database.close();
         if (foundRecords && !foundValidDrafts) reject(new Error("无法读取浏览器草稿内容。"));
         else resolve(count);
       };
       transaction.onabort = () => {
+        finish();
         database.close();
         reject(transaction.error ?? new Error("暂时无法读取浏览器草稿。"));
       };
     };
   });
+}
+
+export async function readLocalWritingCount(signal) {
+  return (await readIndexedWritingCount(signal)) ?? readLegacyWritingCount();
 }
 
 function readLegacyWritingCount() {
@@ -106,15 +125,29 @@ function unpackTotal({ data, error }) {
   return total;
 }
 
-export async function readWritingTotal(client) {
-  return unpackTotal(await client.rpc("read_dadealbit_writing_total"));
+async function writingRpc(client, name, args, signal) {
+  signal.throwIfAborted();
+  let cancel;
+  const aborted = new Promise((_, reject) => {
+    cancel = () => reject(signal.reason);
+    signal.addEventListener("abort", cancel, { once: true });
+  });
+  try {
+    return await Promise.race([client.rpc(name, args).abortSignal(signal), aborted]);
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
 }
 
-export async function readWritingPeriods(client, knownTotal) {
+async function readWritingTotal(client, signal) {
+  return unpackTotal(await writingRpc(client, "read_dadealbit_writing_total", undefined, signal));
+}
+
+export async function readWritingPeriods(client, knownTotal, signal) {
   const timezone = new Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const { data, error } = await client.rpc("read_dadealbit_writing_periods", { p_timezone: timezone });
+  const { data, error } = await writingRpc(client, "read_dadealbit_writing_periods", { p_timezone: timezone }, signal);
   if (error?.code === "PGRST202") {
-    return { total: knownTotal ?? await readWritingTotal(client) };
+    return { total: knownTotal ?? await readWritingTotal(client, signal) };
   }
   if (error) throw error;
 
@@ -123,19 +156,20 @@ export async function readWritingPeriods(client, knownTotal) {
   ]));
 }
 
-export async function syncWritingTotal(client, userId) {
+export async function syncWritingTotal(client, userId, signal, localCount) {
   const snapshotAt = Date.now();
-  const wordCount = (await readIndexedWritingCount()) ?? readLegacyWritingCount();
-  if (wordCount === null) return { total: await readWritingTotal(client), synced: false };
+  const wordCount = await localCount;
+  if (wordCount === null) return { total: undefined, synced: false };
 
+  signal.throwIfAborted();
   const browserId = navigator.locks
-    ? await navigator.locks.request(BROWSER_KEY_PREFIX + userId, () => readBrowserId(userId))
+    ? await navigator.locks.request(BROWSER_KEY_PREFIX + userId, { signal }, () => readBrowserId(userId))
     : readBrowserId(userId);
-  const total = unpackTotal(await client.rpc("sync_dadealbit_writing_total", {
+  const total = unpackTotal(await writingRpc(client, "sync_dadealbit_writing_total", {
     p_user_id: userId,
     p_browser_id: browserId,
     p_word_count: wordCount,
     p_snapshot_at: snapshotAt,
-  }));
+  }, signal));
   return { total, synced: true };
 }
