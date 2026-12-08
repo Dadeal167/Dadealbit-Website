@@ -24,7 +24,7 @@ export async function renderReleaseDownloads(html, release) {
   const file = await stat(new URL(path, homepage)).catch(error => {
     if (error.code !== 'ENOENT') throw error
   })
-  if ([...html.matchAll(mirrorLink)].length !== 1) throw new Error('Expected one homepage link marked data-editor-download-mirror')
+  if (![...html.matchAll(mirrorLink)].length) throw new Error('Expected at least one homepage link marked data-editor-download-mirror')
   const attributes = file?.isFile() && file.size > 0 ? ` href="${path}" download` : ' hidden'
   return renderEditorDownload(html, version).replace(mirrorLink, `$1${attributes}>`)
 }
