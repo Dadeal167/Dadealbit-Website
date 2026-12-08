@@ -21,6 +21,7 @@ const stageMessage = byId('stage-message');
 const copyButton = byId('copy');
 const exportJson = byId('export-json');
 const exportSvg = byId('export-svg');
+const insertArtwork = byId('insert-artwork');
 const number = new Intl.NumberFormat('zh-CN');
 const scratch = document.createElement('canvas');
 const sampler = scratch.getContext('2d', { willReadFrequently: true });
@@ -33,6 +34,8 @@ const rowsPerPage = 5;
 
 let source;
 let result;
+let artworkReady = false;
+let sendingArtwork = false;
 let renderTimer;
 let activeTrace;
 let loadVersion = 0;
@@ -180,6 +183,8 @@ function setStatus(message, error = false) {
 }
 
 function setResultControls(enabled) {
+  artworkReady = enabled;
+  insertArtwork.disabled = !artworkReady || sendingArtwork;
   for (const element of [shape, copyButton, exportJson, exportSvg, ...regionList.children]) element.disabled = !enabled;
   updateRegionPaging(enabled);
 }
@@ -484,6 +489,27 @@ exportJson.addEventListener('click', () => {
   download(JSON.stringify(graph, null, 2), 'json', 'application/json');
 });
 exportSvg.addEventListener('click', () => download(EquationVector.toSvg(result, outline.checked), 'svg', 'image/svg+xml'));
+
+if (artworkEmbedded) insertArtwork.textContent = '插入当前稿件';
+insertArtwork.addEventListener('click', async () => {
+  if (!artworkReady || sendingArtwork) return;
+  const drawing = result;
+  const includeOutline = outline.checked;
+  const stem = source.name.replace(/\.[^.]+$/, '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 100);
+  const alt = stem ? stem + '（图片转公式）' : '图片转公式配图';
+  sendingArtwork = true;
+  insertArtwork.disabled = true;
+  setStatus('正在准备配图…');
+  try {
+    await sendArtworkToEditor(() => makeArtworkPng(drawing, includeOutline), alt);
+    if (!artworkEmbedded) setStatus('配图已送到编辑器，请在那里确认插入。');
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : '无法插入配图。请稍后重试。', true);
+  } finally {
+    sendingArtwork = false;
+    insertArtwork.disabled = !artworkReady;
+  }
+});
 
 const resizeObserver = new ResizeObserver(layoutPreviews);
 resizeObserver.observe(sourceStage);
