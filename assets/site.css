@@ -843,6 +843,7 @@ button { font-family: inherit; cursor: pointer; }
   background: linear-gradient(115deg, var(--blush), var(--lilac) 64%, var(--periwinkle));
 }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: flex-end; }
+.next-steps .button[data-editor-download-mirror] { border-radius: 999px; }
 .site-footer { border-top: 1px solid var(--line); }
 .footer-content {
   display: flex;
