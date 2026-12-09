@@ -51,6 +51,52 @@
   background: linear-gradient(160deg, #ffedf4, #fffdfd 55%, #fff7fa);
   background-repeat: no-repeat;
 }
+:root[data-site-daylight][data-home-season="spring"] {
+  --season-color: #F8C8DA;
+  --season-paper: #FFF9F6;
+  --season-accent: #862c55;
+}
+:root[data-site-daylight][data-home-season="summer"] {
+  --season-color: #A8DFD0;
+  --season-paper: #EAF8FF;
+  --season-accent: #185a4e;
+}
+:root[data-site-daylight][data-home-season="autumn"] {
+  --season-color: #F5CAA9;
+  --season-paper: #FFF4E5;
+  --season-accent: #663115;
+}
+:root[data-site-daylight][data-home-season="winter"] {
+  --season-color: #C9DDF3;
+  --season-paper: #F8FBFF;
+  --season-accent: #254e79;
+}
+:root[data-site-daylight][data-home-season] {
+  color: color-mix(in srgb, var(--season-accent) 35%, #24202c);
+  --blush: var(--season-color);
+  --lilac: var(--season-paper);
+  --periwinkle: color-mix(in srgb, var(--season-color) 60%, var(--season-paper));
+  --paper: var(--season-paper);
+  --muted: color-mix(in srgb, var(--season-accent) 50%, #3d3746);
+  --line: color-mix(in srgb, var(--season-color) 58%, var(--season-paper));
+  --surface: color-mix(in srgb, var(--season-color) 23%, var(--season-paper));
+  --accent: var(--season-accent);
+  --accent-hover: color-mix(in srgb, var(--season-accent) 78%, #24202c);
+  --accent-light: color-mix(in srgb, var(--season-color) 42%, var(--season-paper));
+  --glass-rim: inset 0 1px 1px rgb(255 255 255 / 96%), inset 0 -1px 2px rgb(255 255 255 / 65%),
+    inset 1px 0 2px var(--surface), inset -1px 0 2px var(--paper);
+  --glass-lens: linear-gradient(166deg, rgb(255 255 255 / 93%), rgb(255 255 255 / 48%) 57%, var(--surface));
+  --header-surface: color-mix(in srgb, var(--surface) 70%, transparent);
+  --season-control-surface: color-mix(in srgb, var(--accent-light) 88%, transparent);
+  --hero-lower-glow: var(--periwinkle);
+  --feature-panel-end: var(--paper);
+  --feature-panel-start: var(--surface);
+  --writing-card-surface: var(--surface);
+}
+:root[data-site-daylight][data-home-season] .home-page {
+  background: linear-gradient(180deg, var(--season-color), var(--season-paper) min(32rem, 80vh));
+  background-repeat: no-repeat;
+}
 @supports (transition-timing-function: linear(0, 1)) {
   :root { --glass-spring: linear(0, .24 13%, .67 29%, .94 45%, 1.035 61%, 1.022 76%, 1); }
 }
@@ -178,7 +224,7 @@ button { font-family: inherit; cursor: pointer; }
   translate: var(--lens-x, 0px) var(--lens-y, 0px);
   border: 1px solid rgb(255 255 255 / 84%);
   border-radius: .6875rem;
-  background: var(--glass-lens) rgb(214 222 255 / 88%);
+  background: var(--glass-lens) var(--season-control-surface, rgb(214 222 255 / 88%));
   box-shadow: var(--glass-rim), 0 3px 8px rgb(var(--shadow-ink) / 19%);
   opacity: 0;
   pointer-events: none;
@@ -223,7 +269,7 @@ button { font-family: inherit; cursor: pointer; }
 .site-menu-trigger {
   display: none;
   border-color: rgb(255 255 255 / 88%);
-  background: var(--glass-lens) rgb(237 230 252 / 62%);
+  background: var(--glass-lens) var(--season-control-surface, rgb(237 230 252 / 62%));
   box-shadow: var(--glass-rim), 0 2px 6px rgb(var(--shadow-ink) / 11%);
 }
 .site-menu-trigger span {
@@ -244,7 +290,7 @@ button { font-family: inherit; cursor: pointer; }
   overflow: auto;
   border: 1px solid rgb(255 255 255 / 92%);
   border-radius: 1.125rem;
-  background: var(--glass-lens) rgb(237 230 252 / 91%);
+  background: var(--glass-lens) var(--season-control-surface, rgb(237 230 252 / 91%));
   backdrop-filter: blur(18px) saturate(1.35);
   box-shadow: var(--glass-rim), var(--glass-lift);
   color: inherit;
@@ -571,7 +617,7 @@ button { font-family: inherit; cursor: pointer; }
 }
 [data-edge-glow] { position: relative; }
 .edge-glow {
-  --edge-glow-tint: color-mix(in oklab, #e26fa8, #528de9 var(--edge-glow-balance, 50%));
+  --edge-glow-tint: color-mix(in oklab, var(--season-color, #e26fa8), var(--season-accent, #528de9) var(--edge-glow-balance, 50%));
   position: absolute;
   z-index: 1;
   inset: -1px;

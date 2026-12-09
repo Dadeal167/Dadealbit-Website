@@ -185,11 +185,13 @@ function animateHero() {
   if (!context) return;
 
   const preview = canvas.closest(".preview");
+  const root = document.documentElement;
   const lights = [
-    { color: "142, 183, 255", daytime: "246, 156, 190", x: .70, y: .34, phase: .2, opacity: .31 },
-    { color: "255, 227, 232", daytime: "255, 219, 235", x: .14, y: .76, phase: 2.0, opacity: .55 },
-    { color: "231, 214, 255", daytime: "255, 246, 250", x: .77, y: .82, phase: 4.4, opacity: .20 },
+    { color: "#8eb7ff", token: "--season-color", x: .70, y: .34, phase: .2, opacity: .31 },
+    { color: "#ffe3e8", token: "--season-color", x: .14, y: .76, phase: 2.0, opacity: .55 },
+    { color: "#e7d6ff", token: "--season-paper", x: .77, y: .82, phase: 4.4, opacity: .20 },
   ];
+  let colors;
   let width = 0;
   let height = 0;
   let directionX = 0;
@@ -201,11 +203,15 @@ function animateHero() {
   let lastPaint = null;
   let visible = true;
 
+  function updateColors() {
+    const styles = getComputedStyle(root);
+    colors = lights.map(({ color, token }) => styles.getPropertyValue(token).trim() || color);
+    if (width && height) draw();
+  }
+
   function draw() {
     context.clearRect(0, 0, width, height);
-    const day = document.documentElement.hasAttribute("data-site-daylight");
-    lights.forEach(({ color: evening, daytime, x, y, phase, opacity }) => {
-      const color = day ? daytime : evening;
+    lights.forEach(({ x, y, phase, opacity }, index) => {
       const time = elapsed * .42 + phase;
       const centerX = width * (x + Math.sin(time) * .17 + tiltX * .075);
       const centerY = height * (y + Math.cos(time * .8) * .27 + tiltY * .09);
@@ -213,9 +219,10 @@ function animateHero() {
       context.translate(centerX, centerY);
       context.scale(width * (.53 + Math.sin(time) * .09), height * .80);
       const light = context.createRadialGradient(0, 0, .08, 0, 0, 1);
-      light.addColorStop(0, `rgba(${color}, ${opacity})`);
-      light.addColorStop(.55, `rgba(${color}, ${opacity * .55})`);
-      light.addColorStop(1, `rgba(${color}, 0)`);
+      const withOpacity = (alpha) => colors[index] + Math.round(alpha * 255).toString(16).padStart(2, "0");
+      light.addColorStop(0, withOpacity(opacity));
+      light.addColorStop(.55, withOpacity(opacity * .55));
+      light.addColorStop(1, withOpacity(0));
       context.fillStyle = light;
       context.fillRect(-1, -1, 2, 2);
       context.restore();
@@ -290,6 +297,8 @@ function animateHero() {
       schedule();
     }).observe(canvas);
   }
+  updateColors();
+  new MutationObserver(updateColors).observe(root, { attributeFilter: ["data-site-daylight", "data-home-season"] });
   if ("ResizeObserver" in window) new ResizeObserver(resize).observe(canvas);
   else window.addEventListener("resize", resize);
   applyMotionSettings();

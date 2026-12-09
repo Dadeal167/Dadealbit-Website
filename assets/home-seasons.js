@@ -19,22 +19,11 @@
   let activeSeason;
   let previousFrame;
   let animationFrame = 0;
-  let seasonTimer;
 
   function refreshSeason() {
-    clearTimeout(seasonTimer);
-    const now = new Date();
-    const month = now.getMonth();
-    const season = ["winter", "spring", "summer", "autumn"][Math.floor(((month + 1) % 12) / 3)];
-    if (activeSeason !== season) {
-      activeSeason = season;
-      canvas.dataset.season = season;
-      particles.length = 0;
-    }
-
-    // Check at local midnight so a homepage left open also follows the calendar.
-    const midnight = new Date(now.getFullYear(), month, now.getDate() + 1);
-    seasonTimer = setTimeout(refreshSeason, midnight - now);
+    activeSeason = document.documentElement.dataset.homeSeason || "winter";
+    canvas.dataset.season = activeSeason;
+    particles.length = 0;
   }
 
   function resize() {
@@ -167,14 +156,12 @@
   function refreshPlayback() {
     if (document.hidden || motion.matches) {
       cancelAnimationFrame(animationFrame);
-      clearTimeout(seasonTimer);
       animationFrame = 0;
       canvas.hidden = true;
       return;
     }
 
     canvas.hidden = false;
-    refreshSeason();
     if (!animationFrame) {
       resize();
       previousFrame = undefined;
@@ -188,5 +175,7 @@
   window.addEventListener("pageshow", refreshPlayback);
   document.addEventListener("visibilitychange", refreshPlayback);
   motion.addEventListener("change", refreshPlayback);
+  new MutationObserver(refreshSeason).observe(document.documentElement, { attributeFilter: ["data-home-season"] });
+  refreshSeason();
   refreshPlayback();
 })();
