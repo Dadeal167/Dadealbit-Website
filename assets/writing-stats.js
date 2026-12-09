@@ -2,12 +2,12 @@ const DRAFT_DATABASE = "md-editor-docs";
 const DRAFT_STORE = "docs";
 const LEGACY_STORE_KEY = "md-editor-docs-v1";
 const LEGACY_DRAFT_KEY = "md-editor-draft-v1";
-const BROWSER_KEY_PREFIX = "dadealbit-writing-browser-v1:";
 
 function countMarkdown(markdown) {
   const text = markdown
     .replace(/^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/, "")
     .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/\[dadealbit-artwork:[^\]\r\n]+\]/g, "")
     .replace(/^\s{0,3}(?:`{3,}|~{3,})[^\r\n]*$/gm, "")
     .replace(/^ {0,3}\[(?!\^)[^\]\r\n]+\]:[^\r\n]*$/gm, "")
     .replace(/(!?\[[^\]\r\n]*\])\((?:<[^>\r\n]*>|(?:[^()\\\r\n]|\\.|[(][^()\r\n]*[)])*)\)/g, "$1")
@@ -22,107 +22,145 @@ function countMarkdown(markdown) {
   return count;
 }
 
-function readIndexedWritingCount(signal) {
+function localWritingDraft(draft, userId) {
+  if (typeof draft?.md !== "string" || (draft.cloudSync?.userId && draft.cloudSync.userId !== userId)) return null;
+  const link = draft.cloudSync?.userId === userId && typeof draft.cloudSync.documentId === "string" &&
+    Number.isSafeInteger(draft.cloudSync.revision) && draft.cloudSync.revision > 0 ? draft.cloudSync : null;
+  // Trashing a browser copy does not delete the shared cloud document.
+  if (draft.trashedAt && link) return null;
+  const documentId = link?.documentId ?? draft.id;
+  const modifiedAt = Math.max(
+    Number.isSafeInteger(draft.at) ? draft.at : 0,
+    Number.isSafeInteger(draft.trashedAt) ? draft.trashedAt : 0,
+    0,
+  );
+  return {
+    document_id: typeof documentId === "string" && documentId.length > 0 &&
+      new TextEncoder().encode(documentId).length <= 512 ? documentId : "",
+    revision: link?.revision ?? 0,
+    modified_at: modifiedAt,
+    word_count: draft.trashedAt ? 0 : countMarkdown(draft.md),
+  };
+}
+
+function newerThan(draft, previous) {
+  return !previous || draft.revision > previous.revision ||
+    (draft.revision === previous.revision && draft.modified_at > previous.modified_at);
+}
+
+function summarizeDrafts(rows) {
+  const documents = new Map();
+  let legacyWords = 0;
+  for (const row of rows) {
+    if (!row) continue;
+    if (!row.document_id) {
+      legacyWords += row.word_count;
+    } else if (newerThan(row, documents.get(row.document_id))) {
+      documents.set(row.document_id, row);
+    }
+  }
+  return { documents: [...documents.values()], legacyWords };
+}
+
+function readIndexedWritingDrafts(userId, signal) {
   if (!globalThis.indexedDB) return Promise.resolve(null);
 
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
     const request = indexedDB.open(DRAFT_DATABASE);
-    const cancel = () => reject(signal.reason);
-    signal.addEventListener("abort", cancel, { once: true });
-    const finish = () => signal.removeEventListener("abort", cancel);
     let missing = false;
+    let finished = false;
+    function finish(settle, value) {
+      if (finished) return;
+      finished = true;
+      signal.removeEventListener("abort", cancel);
+      settle(value);
+    }
+    function cancel() { finish(reject, signal.reason); }
+    signal.addEventListener("abort", cancel, { once: true });
 
     request.onupgradeneeded = () => {
       missing = true;
       request.transaction.abort();
     };
-    request.onerror = () => {
-      finish();
-      if (missing) resolve(null);
-      else reject(request.error);
-    };
-    request.onblocked = () => reject(new Error("暂时无法读取浏览器草稿。"));
+    request.onerror = () => missing ? finish(resolve, null) : finish(reject, request.error);
+    request.onblocked = () => finish(reject, new Error("暂时无法读取浏览器草稿。"));
     request.onsuccess = () => {
       const database = request.result;
-      if (signal.aborted) {
+      if (finished || !database.objectStoreNames.contains(DRAFT_STORE)) {
         database.close();
-        return;
-      }
-      if (!database.objectStoreNames.contains(DRAFT_STORE)) {
-        finish();
-        database.close();
-        reject(new Error("无法读取浏览器草稿表。"));
+        if (!finished) finish(reject, new Error("无法读取浏览器草稿表。"));
         return;
       }
 
-      let count = 0;
+      const drafts = [];
       let foundRecords = false;
       let foundValidDrafts = false;
       const transaction = database.transaction(DRAFT_STORE, "readonly");
       const documents = transaction.objectStore(DRAFT_STORE).openCursor();
       documents.onsuccess = () => {
         const cursor = documents.result;
-        if (!cursor) return;
+        if (!cursor || finished) return;
         foundRecords = true;
-        const draft = cursor.value;
-        if (typeof draft?.md === "string") {
+        if (typeof cursor.value?.md === "string") {
           foundValidDrafts = true;
-          if (!draft.trashedAt) count += countMarkdown(draft.md);
+          const draft = localWritingDraft(cursor.value, userId);
+          if (draft) drafts.push(draft);
         }
         cursor.continue();
       };
       transaction.oncomplete = () => {
-        finish();
         database.close();
-        if (foundRecords && !foundValidDrafts) reject(new Error("无法读取浏览器草稿内容。"));
-        else resolve(count);
+        if (foundRecords && !foundValidDrafts) finish(reject, new Error("无法读取浏览器草稿内容。"));
+        else finish(resolve, summarizeDrafts(drafts));
       };
       transaction.onabort = () => {
-        finish();
         database.close();
-        reject(transaction.error ?? new Error("暂时无法读取浏览器草稿。"));
+        finish(reject, transaction.error ?? new Error("暂时无法读取浏览器草稿。"));
       };
     };
   });
 }
 
-export async function readLocalWritingCount(signal) {
-  return (await readIndexedWritingCount(signal)) ?? readLegacyWritingCount();
-}
-
-function readLegacyWritingCount() {
+export async function readLocalWritingDrafts(userId, signal) {
+  const indexed = await readIndexedWritingDrafts(userId, signal);
+  if (indexed) return indexed;
   const backup = localStorage.getItem(LEGACY_STORE_KEY);
   if (backup !== null) {
     const { docs } = JSON.parse(backup);
     if (!Array.isArray(docs)) throw new Error("无法读取本地草稿备份。");
     const drafts = docs.filter((draft) => typeof draft?.md === "string");
     if (docs.length && !drafts.length) throw new Error("无法读取本地草稿备份。");
-    return drafts.reduce((total, draft) => total + (draft.trashedAt ? 0 : countMarkdown(draft.md)), 0);
+    return summarizeDrafts(drafts.map((draft) => localWritingDraft(draft, userId)));
   }
-
   const oldDraft = localStorage.getItem(LEGACY_DRAFT_KEY);
-  if (oldDraft !== null) {
-    const { md } = JSON.parse(oldDraft);
-    if (typeof md === "string") return countMarkdown(md);
-  }
-  return null;
+  const markdown = oldDraft && JSON.parse(oldDraft)?.md;
+  return { documents: [], legacyWords: typeof markdown === "string" ? countMarkdown(markdown) : 0 };
 }
 
-function readBrowserId(userId) {
-  const key = BROWSER_KEY_PREFIX + userId;
-  const saved = localStorage.getItem(key);
-  if (saved) return saved;
-  const id = crypto.randomUUID();
-  localStorage.setItem(key, id);
-  return id;
+export function localWritingWords(drafts, acknowledgements) {
+  const pending = acknowledgements
+    ? drafts.documents.filter((draft) => newerThan(draft, acknowledgements.get(draft.document_id)))
+    : drafts.documents;
+  return pending.reduce((sum, draft) => sum + draft.word_count, drafts.legacyWords);
 }
 
-function unpackTotal({ data, error }) {
+function nonnegativeInteger(value) {
+  const number = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+  if (!Number.isSafeInteger(number) || number < 0) throw new Error("无法读取写作统计。");
+  return number;
+}
+
+function unpackWritingStats({ data, error }) {
   if (error) throw error;
-  const total = typeof data === "string" && /^\d+$/.test(data) ? Number(data) : data;
-  if (!Number.isSafeInteger(total) || total < 0) throw new Error("无法读取写作总字数。");
-  return total;
+  if (!Array.isArray(data?.documents)) throw new Error("无法读取已同步的文档。");
+  const documents = new Map(data.documents.map(({ document_id, revision, modified_at }) => [
+    document_id, { revision: nonnegativeInteger(revision), modified_at: nonnegativeInteger(modified_at) },
+  ]));
+  const counts = Object.fromEntries(["day", "week", "month", "year", "total"].map((range) => [
+    range, nonnegativeInteger(data[range]),
+  ]));
+  return { ...counts, documents, timezone: data.timezone };
 }
 
 async function writingRpc(client, name, args, signal) {
@@ -139,37 +177,19 @@ async function writingRpc(client, name, args, signal) {
   }
 }
 
-async function readWritingTotal(client, signal) {
-  return unpackTotal(await writingRpc(client, "read_dadealbit_writing_total", undefined, signal));
+export async function readWritingPeriods(client, signal) {
+  return unpackWritingStats(await writingRpc(client, "read_dadealbit_document_writing_stats", undefined, signal));
 }
 
-export async function readWritingPeriods(client, knownTotal, signal) {
+export async function syncWritingDrafts(client, userId, drafts, signal) {
   const timezone = new Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const { data, error } = await writingRpc(client, "read_dadealbit_writing_periods", { p_timezone: timezone }, signal);
-  if (error?.code === "PGRST202") {
-    return { total: knownTotal ?? await readWritingTotal(client, signal) };
+  let stats;
+  for (let start = 0; start < drafts.documents.length; start += 250) {
+    stats = unpackWritingStats(await writingRpc(client, "sync_dadealbit_document_writing_stats", {
+      p_user_id: userId,
+      p_documents: drafts.documents.slice(start, start + 250),
+      p_timezone: timezone,
+    }, signal));
   }
-  if (error) throw error;
-
-  return Object.fromEntries(["day", "week", "month", "year", "total"].map((range) => [
-    range, unpackTotal({ data: data?.[range] }),
-  ]));
-}
-
-export async function syncWritingTotal(client, userId, signal, localCount) {
-  const snapshotAt = Date.now();
-  const wordCount = await localCount;
-  if (wordCount === null) return { total: undefined, synced: false };
-
-  signal.throwIfAborted();
-  const browserId = navigator.locks
-    ? await navigator.locks.request(BROWSER_KEY_PREFIX + userId, { signal }, () => readBrowserId(userId))
-    : readBrowserId(userId);
-  const total = unpackTotal(await writingRpc(client, "sync_dadealbit_writing_total", {
-    p_user_id: userId,
-    p_browser_id: browserId,
-    p_word_count: wordCount,
-    p_snapshot_at: snapshotAt,
-  }, signal));
-  return { total, synced: true };
+  return stats ?? await readWritingPeriods(client, signal);
 }

@@ -1,11 +1,11 @@
-import { readLocalWritingCount, readWritingPeriods, syncWritingTotal } from "./writing-stats.js?v=3";
+import { localWritingWords, readLocalWritingDrafts, readWritingPeriods, syncWritingDrafts } from "./writing-stats.js?v=4";
 
 const rangeCaptions = {
   day: "今天同步的新增字数",
   week: "本周同步的新增字数",
   month: "本月同步的新增字数",
   year: "今年同步的新增字数",
-  total: "全部已同步的草稿字数",
+  total: "账号已同步总字数",
 };
 
 function createRollingCount(output) {
@@ -77,6 +77,9 @@ export function createWritingCard(card) {
   const tabs = Array.from(tabList.querySelectorAll("[data-writing-range]"));
   const panel = card.querySelector("#writing-stats-panel");
   const caption = card.querySelector("[data-writing-caption]");
+  const localStatus = card.querySelector("[data-writing-local]");
+  const note = card.querySelector("#writing-sync-note");
+  const noteText = note.textContent;
   const output = card.querySelector("[data-writing-count]");
   const status = card.querySelector("[data-writing-status]");
   const syncButton = card.querySelector("[data-writing-sync]");
@@ -89,15 +92,18 @@ export function createWritingCard(card) {
   let activeRequest;
   let activeTab = tabs.find((tab) => tab.dataset.writingRange === "total");
   let periods = null;
-  let localTotal = null;
+  let local = null;
 
   function renderMetric() {
     const range = activeTab.dataset.writingRange;
-    const value = periods?.[range];
-    const showLocal = range === "total" && value == null && localTotal != null;
-    caption.textContent = showLocal ? "本浏览器的草稿字数"
-      : periods && value == null ? "分时统计暂不可用" : rangeCaptions[range];
-    renderCount(showLocal ? localTotal : value);
+    caption.textContent = rangeCaptions[range];
+    renderCount(periods?.[range]);
+    localStatus.hidden = !local;
+    if (local) {
+      const count = localWritingWords(local, periods?.documents).toLocaleString("zh-CN");
+      localStatus.textContent = (periods ? "本机待同步 " : "本浏览器草稿 ") + count + " 字";
+    }
+    note.textContent = periods?.timezone ? noteText + " 时区 " + periods.timezone + "。" : noteText;
   }
 
   function select(tab) {
@@ -164,46 +170,46 @@ export function createWritingCard(card) {
   async function refresh(sync = false) {
     if (!userId) return;
     const id = ++requestId;
+    const activeAccount = userId;
     activeRequest?.abort();
     activeRequest = new AbortController();
-    const signal = AbortSignal.any([activeRequest.signal, AbortSignal.timeout(12000)]);
+    const signal = AbortSignal.any([activeRequest.signal, AbortSignal.timeout(sync ? 20000 : 12000)]);
     syncButton.disabled = true;
     retryButton.disabled = true;
-    status.textContent = sync ? "正在同步本机字数…" : "正在读取写作统计…";
-    let result;
-    const localCount = readLocalWritingCount(signal).catch((error) => {
-      if (sync) throw error;
-      return null;
+    status.textContent = sync ? "正在同步本机字数…" : "正在读取账号字数…";
+    const localDrafts = readLocalWritingDrafts(activeAccount, signal).then((drafts) => {
+      if (id === requestId) {
+        local = drafts;
+        renderMetric();
+      }
+      return drafts;
     });
-    // A local count can still be displayed when the cloud API is unavailable.
-    void localCount.then((count) => {
-      if (id !== requestId) return;
-      localTotal = count;
-      renderMetric();
-    }, () => {});
 
     try {
-      if (sync) result = await syncWritingTotal(client, userId, signal, localCount);
-      if (id !== requestId) return;
-      const next = await readWritingPeriods(client, result?.total, signal);
-      if (id !== requestId) return;
-      periods = next;
+      if (sync) {
+        const drafts = await localDrafts;
+        if (id !== requestId) return;
+        const next = await syncWritingDrafts(client, activeAccount, drafts, signal);
+        if (id !== requestId) return;
+        periods = next;
+        status.textContent = drafts.legacyWords > 0
+          ? "请打开编辑器迁移旧版草稿，再同步这些字数。"
+          : drafts.documents.length ? "已同步本机草稿字数。" : "本浏览器暂无草稿。";
+      } else {
+        void localDrafts.catch(() => {});
+        const next = await readWritingPeriods(client, signal);
+        if (id !== requestId) return;
+        periods = next;
+        status.textContent = "";
+      }
+      retryButton.hidden = true;
       renderMetric();
-      const message = sync ? (result.synced ? "本机字数已同步。" : "此浏览器暂无可同步的草稿。") : "";
-      status.textContent = next.day == null ? [message, "分时统计暂不可用。"].filter(Boolean).join(" ") : message;
-      retryButton.hidden = next.day != null;
     } catch (error) {
       if (id !== requestId) return;
       retryButton.hidden = false;
-      if (result?.synced) {
-        periods = { ...periods, total: result.total };
-        renderMetric();
-        status.textContent = "本机字数已同步，暂时无法刷新分时统计。";
-      } else if (error?.code === "PGRST202") {
-        status.textContent = "写作统计尚未启用。";
-      } else {
-        status.textContent = sync ? "本机字数未能同步，请稍后重试。" : "暂时无法读取写作统计。";
-      }
+      status.textContent = error?.code === "PGRST202"
+        ? "暂时无法读取账号字数，统计服务正在配置。"
+        : sync ? "暂时无法同步本机字数，请重试。" : "暂时无法读取账号字数。";
     } finally {
       if (id === requestId) {
         syncButton.disabled = false;
@@ -226,7 +232,7 @@ export function createWritingCard(card) {
       activeRequest?.abort();
       const sessionRequest = ++requestId;
       periods = null;
-      localTotal = null;
+      local = null;
       card.hidden = !userId;
       syncButton.disabled = true;
       retryButton.hidden = true;

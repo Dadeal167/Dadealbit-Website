@@ -1,4 +1,4 @@
-import { createWritingCard } from "./writing-card.js?v=2";
+import { createWritingCard } from "./writing-card.js?v=3";
 
 const projectUrl = "https://gxffairwqnjhmvxbxqtj.supabase.co";
 const publishableKey = "sb_publishable__TqmJLS8gP16RgcMsnAb1Q_4nddNQGB";

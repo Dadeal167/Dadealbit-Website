@@ -186,9 +186,9 @@ function animateHero() {
 
   const preview = canvas.closest(".preview");
   const lights = [
-    { color: "142, 183, 255", x: .70, y: .34, phase: .2, opacity: .31 },
-    { color: "255, 227, 232", x: .14, y: .76, phase: 2.0, opacity: .55 },
-    { color: "231, 214, 255", x: .77, y: .82, phase: 4.4, opacity: .20 },
+    { color: "142, 183, 255", daytime: "246, 156, 190", x: .70, y: .34, phase: .2, opacity: .31 },
+    { color: "255, 227, 232", daytime: "255, 219, 235", x: .14, y: .76, phase: 2.0, opacity: .55 },
+    { color: "231, 214, 255", daytime: "255, 246, 250", x: .77, y: .82, phase: 4.4, opacity: .20 },
   ];
   let width = 0;
   let height = 0;
@@ -203,7 +203,9 @@ function animateHero() {
 
   function draw() {
     context.clearRect(0, 0, width, height);
-    lights.forEach(({ color, x, y, phase, opacity }) => {
+    const day = document.documentElement.hasAttribute("data-site-daylight");
+    lights.forEach(({ color: evening, daytime, x, y, phase, opacity }) => {
+      const color = day ? daytime : evening;
       const time = elapsed * .42 + phase;
       const centerX = width * (x + Math.sin(time) * .17 + tiltX * .075);
       const centerY = height * (y + Math.cos(time * .8) * .27 + tiltY * .09);
