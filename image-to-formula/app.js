@@ -196,10 +196,11 @@ function updateRegionPaging(enabled) {
   nextRegions.disabled = !enabled || (regionPage + 1) * rowsPerPage >= count;
 }
 
-function useSource(image, name) {
+function useSource(image, name, savedSource) {
   const width = image.naturalWidth || image.width;
   const height = image.naturalHeight || image.height;
-  source = { image, name, width, height };
+  source = { image, name, width, height, savedSource };
+  for (const setting of [colors, resolution, reduceSpeckles, outline]) setting.disabled = false;
   const factor = Math.min(1, 1000 / Math.max(width, height));
   canvas.width = Math.max(1, Math.round(width * factor));
   canvas.height = Math.max(1, Math.round(height * factor));
@@ -249,7 +250,7 @@ function scheduleTrace() {
 async function tracePixels({ data, width, height }, signal) {
   const pixels = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
   const options = {
-    hierarchical: 'stacked', mode: 'spline', maxColors: colors.valueAsNumber,
+    hierarchical: 'stacked', mode: 'spline',
     filterSpeckle: reduceSpeckles.checked ? 2 : 0, colorPrecision: 8, layerDifference: 12,
     lengthThreshold: 3.5, spliceThreshold: 40, pathPrecision: 2, optimize: 0
   };
@@ -281,7 +282,7 @@ async function generate(signal) {
     const pixels = sampler.getImageData(0, 0, scratch.width, scratch.height);
     const svg = await tracePixels(pixels, signal);
     if (signal.aborted) return;
-    result = EquationVector.fromSvg(svg, pixels.width, pixels.height);
+    result = EquationVector.fromSvg(svg, pixels.width, pixels.height, colors.valueAsNumber);
     showResult(result);
     const count = result.regions.length;
     if (count > 1000) setStatus('公式较多，可以降低精度或颜色上限。');
@@ -490,18 +491,23 @@ exportJson.addEventListener('click', () => {
 });
 exportSvg.addEventListener('click', () => download(EquationVector.toSvg(result, outline.checked), 'svg', 'image/svg+xml'));
 
-if (artworkEmbedded) insertArtwork.textContent = '插入当前稿件';
+if (artworkEmbedded) insertArtwork.textContent = artworkEditing ? '更新稿件配图' : '插入当前稿件';
 insertArtwork.addEventListener('click', async () => {
   if (!artworkReady || sendingArtwork) return;
   const drawing = result;
-  const includeOutline = outline.checked;
+  const original = source;
+  const settings = {
+    version: 1, name: source.name.slice(0, 120), colors: colors.valueAsNumber,
+    resolution: resolution.valueAsNumber, speckles: reduceSpeckles.checked, outline: outline.checked,
+  };
   const stem = source.name.replace(/\.[^.]+$/, '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 100);
   const alt = stem ? stem + '（图片转公式）' : '图片转公式配图';
   sendingArtwork = true;
   insertArtwork.disabled = true;
   setStatus('正在准备配图…');
   try {
-    await sendArtworkToEditor(() => makeArtworkPng(drawing, includeOutline), alt);
+    await sendArtworkToEditor(() => makeArtworkPng(drawing, settings.outline), alt,
+      () => ({ ...settings, source: captureArtworkSource(original) }));
     if (!artworkEmbedded) setStatus('配图已送到编辑器，请在那里确认插入。');
   } catch (error) {
     setStatus(error instanceof Error ? error.message : '无法插入配图。请稍后重试。', true);
@@ -515,4 +521,29 @@ const resizeObserver = new ResizeObserver(layoutPreviews);
 resizeObserver.observe(sourceStage);
 resizeObserver.observe(resultStage);
 setMode(narrow.matches ? 'result' : 'compare');
-loadExample();
+if (artworkEditing) {
+  for (const setting of [colors, resolution, reduceSpeckles, outline]) setting.disabled = true;
+  setStatus('正在恢复配图和描图设置…');
+}
+connectArtworkEditor(async project => {
+  if (!project || typeof project.source !== 'string' ||
+      !/^data:image\/(?:png|webp);base64,/.test(project.source)) {
+    setStatus('无法读取随稿保存的原图。可以重新选择图片。', true);
+    return;
+  }
+  const version = ++loadVersion;
+  try {
+    const image = new Image();
+    image.src = project.source;
+    await image.decode();
+    if (version !== loadVersion) return;
+    colors.value = project.colors;
+    resolution.value = project.resolution;
+    reduceSpeckles.checked = project.speckles;
+    outline.checked = project.outline;
+    useSource(image, project.name, project.source);
+  } catch {
+    if (version === loadVersion) setStatus('无法打开随稿保存的原图。可以重新选择图片。', true);
+  }
+});
+if (!artworkEditing) loadExample();

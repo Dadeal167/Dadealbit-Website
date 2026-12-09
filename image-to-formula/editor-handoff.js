@@ -3,16 +3,29 @@
 const artworkEmbedded = window !== window.parent &&
   new URLSearchParams(location.search).get('embed') === 'editor';
 
+const artworkEditing = artworkEmbedded && new URLSearchParams(location.search).has('edit');
+
 if (artworkEmbedded) {
   document.documentElement.dataset.artworkEmbed = '';
-  window.parent.postMessage({ type: 'dadealbit:artwork:ready' }, location.origin);
   window.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
     window.parent.postMessage({ type: 'dadealbit:artwork:cancel' }, location.origin);
   });
 }
 
-function sendArtworkToEditor(render, alt) {
+function connectArtworkEditor(restore) {
+  if (!artworkEmbedded) return;
+  const receive = event => {
+    if (event.origin !== location.origin || event.source !== window.parent ||
+        event.data?.type !== 'dadealbit:artwork:init') return;
+    window.removeEventListener('message', receive);
+    restore(event.data.project);
+  };
+  if (artworkEditing) window.addEventListener('message', receive);
+  window.parent.postMessage({ type: 'dadealbit:artwork:ready' }, location.origin);
+}
+
+function sendArtworkToEditor(render, alt, project) {
   if (typeof crypto.randomUUID !== 'function') {
     throw new Error('请在 HTTPS 页面打开工作台后再插入编辑器。');
   }
@@ -43,14 +56,14 @@ function sendArtworkToEditor(render, alt) {
     function submit() {
       if (finished || !ready || !png || sent) return;
       sent = true;
-      destination.postMessage({ type: 'dadealbit:artwork:image', id, png, alt }, location.origin);
+      destination.postMessage({ type: 'dadealbit:artwork:image', id, png, alt, project: project() }, location.origin);
     }
 
     function receive(event) {
       if (event.source !== destination || event.origin !== location.origin || event.data?.id !== id) return;
       if (event.data.type === 'dadealbit:artwork:ready') {
         ready = true;
-        submit();
+        try { submit(); } catch (error) { finish(error); }
       } else if (sent && event.data.type === 'dadealbit:artwork:received') {
         finish(typeof event.data.error === 'string' ? new Error(event.data.error) : undefined);
       }
@@ -62,6 +75,24 @@ function sendArtworkToEditor(render, alt) {
       submit();
     }).catch(finish);
   });
+}
+
+function captureArtworkSource({ image, width, height, savedSource }) {
+  if (savedSource) return savedSource;
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('无法保存描图原图。');
+  for (const limit of [1536, 768]) {
+    const scale = Math.min(1, limit / Math.max(width, height));
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const png = canvas.toDataURL('image/png');
+    if (png.length <= 4 * 1024 * 1024) return png;
+    const webp = canvas.toDataURL('image/webp', 0.94);
+    if (webp.length <= 4 * 1024 * 1024) return webp;
+  }
+  throw new Error('原图过大，无法随稿保存。');
 }
 
 async function makeArtworkPng(drawing, includeOutline) {

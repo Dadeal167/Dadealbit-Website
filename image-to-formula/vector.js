@@ -59,7 +59,40 @@
     return loops;
   }
 
-  function fromSvg(svg, width, height) {
+  function limitPalette(regions, maximum) {
+    const coverage = new Map();
+    for (const { color, loops, opacity } of regions) {
+      const area = loops.reduce((total, loop) => total + loop.reduce((sum, segment) => {
+        const [x1, y1] = segment[0];
+        const [x2, y2] = segment[3];
+        return sum + x1 * y2 - x2 * y1;
+      }, 0), 0);
+      coverage.set(color, (coverage.get(color) ?? 0) + Math.max(1, Math.abs(area)) * opacity);
+    }
+    if (coverage.size <= maximum) return [...coverage.keys()];
+    const palette = [...coverage].sort((a, b) => b[1] - a[1]).slice(0, maximum).map(([color]) => color);
+    const rgb = color => [1, 3, 5].map(start => Number.parseInt(color.slice(start, start + 2), 16));
+    const centers = palette.map(rgb);
+    const replacements = new Map(palette.map(color => [color, color]));
+    for (const { color } of regions) {
+      if (replacements.has(color)) continue;
+      const channels = rgb(color);
+      let nearest = 0;
+      let distance = Infinity;
+      for (let i = 0; i < centers.length; i++) {
+        const candidate = centers[i].reduce((sum, value, channel) => sum + (value - channels[channel]) ** 2, 0);
+        if (candidate < distance) {
+          nearest = i;
+          distance = candidate;
+        }
+      }
+      replacements.set(color, palette[nearest]);
+    }
+    for (const region of regions) region.color = replacements.get(region.color);
+    return palette;
+  }
+
+  function fromSvg(svg, width, height, maximumColors = Infinity) {
     const document = new DOMParser().parseFromString(svg, 'image/svg+xml');
     const drawing = document.documentElement;
     if (drawing.localName !== 'svg') throw new Error('VTracer returned invalid SVG');
@@ -82,7 +115,7 @@
     }
 
     visit(drawing, { transform: '', fill: '#000000', opacity: 1, fillOpacity: 1 });
-    return { width, height, regions, palette: Array.from(new Set(regions.map(region => region.color))) };
+    return { width, height, regions, palette: limitPalette(regions, maximumColors) };
   }
 
   function toSvg({ width, height, regions }, outline = false) {
