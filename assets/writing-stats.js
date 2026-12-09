@@ -160,7 +160,17 @@ function unpackWritingStats({ data, error }) {
   const counts = Object.fromEntries(["day", "week", "month", "year", "total"].map((range) => [
     range, nonnegativeInteger(data[range]),
   ]));
-  return { ...counts, documents, timezone: data.timezone };
+  const history = data.history && Object.fromEntries(Object.keys(counts).map((range) => {
+    const series = data.history[range];
+    if (!Array.isArray(series) || series.length > 31) throw new Error("无法读取字数趋势。");
+    return [range, series.map(({ start, first, later }) => {
+      if (typeof start !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(start)) {
+        throw new Error("无法读取字数趋势。");
+      }
+      return { start, first: nonnegativeInteger(first), later: nonnegativeInteger(later) };
+    })];
+  }));
+  return { ...counts, documents, history, timezone: data.timezone };
 }
 
 async function writingRpc(client, name, args, signal) {

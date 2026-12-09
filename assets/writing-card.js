@@ -1,4 +1,5 @@
-import { localWritingWords, readLocalWritingDrafts, readWritingPeriods, syncWritingDrafts } from "./writing-stats.js?v=4";
+import { localWritingWords, readLocalWritingDrafts, readWritingPeriods, syncWritingDrafts } from "./writing-stats.js?v=5";
+import { StackedBars } from "./StackedBars.js";
 
 const rangeCaptions = {
   day: "今天同步的新增字数",
@@ -85,6 +86,7 @@ export function createWritingCard(card) {
   const syncButton = card.querySelector("[data-writing-sync]");
   const retryButton = card.querySelector("[data-writing-retry]");
   const renderCount = createRollingCount(output);
+  const renderChart = StackedBars(card.querySelector("[data-writing-chart]"));
 
   let client;
   let userId;
@@ -98,12 +100,14 @@ export function createWritingCard(card) {
     const range = activeTab.dataset.writingRange;
     caption.textContent = rangeCaptions[range];
     renderCount(periods?.[range]);
+    renderChart(periods?.history?.[range], range);
     localStatus.hidden = !local;
     if (local) {
       const count = localWritingWords(local, periods?.documents).toLocaleString("zh-CN");
       localStatus.textContent = (periods ? "本机待同步 " : "本浏览器草稿 ") + count + " 字";
     }
-    note.textContent = periods?.timezone ? noteText + " 时区 " + periods.timezone + "。" : noteText;
+    const statsNote = periods && !periods.history ? "各时段按同步时间记录新增字数，每篇草稿首次同步只计入总数。" : noteText;
+    note.textContent = periods?.timezone ? statsNote + " 时区 " + periods.timezone + "。" : statsNote;
   }
 
   function select(tab) {

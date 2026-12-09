@@ -141,6 +141,20 @@
 .settings-grid small { grid-column: 1 / -1; color: var(--muted); font-size: .8125rem; }
 .settings-grid .plot-range { grid-column: 1 / -1; }
 .plot-range input { accent-color: var(--accent); }
+.plot-object:has(> .plot-range) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.plot-object > .plot-range {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) minmax(3ch, auto);
+  align-items: center;
+  gap: .125rem .5rem;
+  padding-inline: .5rem;
+  font-size: .8125rem;
+  color: var(--muted);
+}
+.plot-object > .plot-range > span { grid-column: 1 / -1; }
+.plot-object > .plot-range input { width: 100%; min-width: 0; min-height: 2rem; }
+.plot-object > .plot-range output { font-variant-numeric: tabular-nums; text-align: end; }
 .plot-settings details { padding-block: .375rem; border-bottom: 1px solid var(--line); }
 .plot-settings summary { min-height: 2.75rem; padding: .625rem .2rem; color: #223653; font-weight: 600; cursor: pointer; }
 .plot-settings details .settings-grid { padding-block: .125rem .625rem; }

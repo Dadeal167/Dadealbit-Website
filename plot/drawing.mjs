@@ -159,6 +159,64 @@ function clipLinear(a, b, span, size) {
 
 const samples = (sample, start, end, count) => Array.from({ length: count + 1 }, (_, i) => sample(start + (end - start) * i / count))
 
+// Follow the zero contour in screen space. A bounded grid keeps dragging and
+// zooming responsive on mobile without decoupling x and y or solving for y.
+function equationStrokes(evaluate, view, size) {
+  const gap = Math.max(4, size.w / 240, size.h / 180)
+  const cols = Math.ceil(size.w / gap)
+  const rows = Math.ceil(size.h / gap)
+  const stepX = size.w / cols, stepY = size.h / rows
+  const origin = toWorld(view, size, { x: 0, y: 0 })
+  const value = (x, y) => evaluate(origin.x + x / view.sx, origin.y - y / view.sy)
+  const row = (y) => Array.from({ length: cols + 1 }, (_, x) => value(x * stepX, y))
+  const strokes = []
+  function crossing(a, b, fa, fb) {
+    if (fa === 0) return a
+    if (fb === 0) return b
+    const point = (t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
+    let lo = 0, hi = 1
+    const tolerance = Math.min(Math.abs(fa), Math.abs(fb)) * .06 + Number.EPSILON
+    const approximate = point(fa / (fa - fb))
+    if (Math.abs(value(approximate.x, approximate.y)) <= tolerance) return approximate
+    for (let pass = 0; pass < 11; pass++) {
+      const t = (lo + hi) / 2
+      const p = point(t), residual = value(p.x, p.y)
+      if (!Number.isFinite(residual)) return null
+      if (Math.abs(residual) <= tolerance) return p
+      if ((residual >= 0) === (fa >= 0)) lo = t
+      else hi = t
+    }
+    // A jump across a pole changes sign but never approaches zero.
+    return null
+  }
+  const add = (a, b) => { if (a && b && (a.x !== b.x || a.y !== b.y)) strokes.push([a, b]) }
+  let top = row(0)
+  for (let j = 0; j < rows; j++) {
+    const y = j * stepY
+    const bottom = row(y + stepY)
+    for (let i = 0; i < cols; i++) {
+      const values = [top[i], top[i + 1], bottom[i + 1], bottom[i]]
+      if (!values.every(Number.isFinite)) continue
+      const signs = values.map((number) => number >= 0)
+      if (signs.every((sign) => sign === signs[0])) continue
+      const x = i * stepX
+      const corners = [{ x, y }, { x: x + stepX, y }, { x: x + stepX, y: y + stepY }, { x, y: y + stepY }]
+      const edges = signs.flatMap((sign, k) => {
+        const next = (k + 1) % 4
+        return sign === signs[next] ? [] : [crossing(corners[k], corners[next], values[k], values[next])]
+      })
+      if (edges.length === 2) add(edges[0], edges[1])
+      if (edges.length === 4) {
+        const center = value(x + stepX / 2, y + stepY / 2) >= 0
+        if (center === signs[0]) { add(edges[0], edges[1]); add(edges[2], edges[3]) }
+        else { add(edges[0], edges[3]); add(edges[1], edges[2]) }
+      }
+    }
+    top = bottom
+  }
+  return strokes
+}
+
 export function screenShape(shape, view, size) {
   const screen = (p) => toScreen(view, size, p)
   if (shape.type === 'point' || shape.type === 'text') {
@@ -176,6 +234,7 @@ export function screenShape(shape, view, size) {
     if (shape.closed) points.push(screen(shape.center))
     return { strokes: [points], closed: shape.closed }
   }
+  if (shape.type === 'implicit') return { strokes: equationStrokes(shape.evaluate, view, size) }
   if (shape.type === 'function') {
     const strokes = []
     let segment = []

@@ -16,10 +16,17 @@ export function normalizeExpression(text) {
     .replaceAll('×', '*').replaceAll('÷', '/').replaceAll('−', '-').replaceAll('²', '^2').replaceAll('³', '^3').replaceAll('π', 'pi')
 }
 
-export function compileExpression(text, variables = []) {
+function tokenize(text) {
+  return (text.match(/(?:\d*\.\d+|\d+\.?\d*)(?:e[+-]?\d+)?|[a-z]+|[+*/^()\-]|\S/g) ?? []).flatMap((token) =>
+    /^[a-z]{2,4}$/.test(token) && token !== 'pi' && token !== 'root' && !Object.hasOwn(functions, token)
+      ? [...token]
+      : [token])
+}
+
+function compileScalar(text, variables) {
   const source = normalizeExpression(text).toLowerCase()
   if (!source || source.length > 2048) throw new Error('表达式为空或过长。')
-  const tokens = source.match(/(?:\d*\.\d+|\d+\.?\d*)(?:e[+-]?\d+)?|[a-z]+|[+*/^()\-]|\S/g) ?? []
+  const tokens = tokenize(source)
   const known = new Set(['x', 'pi', 'e', ...variables])
   let cursor = 0
   const take = (token) => {
@@ -93,7 +100,34 @@ export function compileExpression(text, variables = []) {
 
   const expression = sum()
   if (cursor !== tokens.length) throw new Error(`无法识别「${tokens[cursor]}」。`)
-  return (x, values = {}) => expression({ x, pi: Math.PI, e: Math.E, ...values })
+  return expression
+}
+
+export function compileExpression(text, variables = []) {
+  const evaluate = compileScalar(text, variables)
+  return (x, values = {}) => evaluate({ x, pi: Math.PI, e: Math.E, ...values })
+}
+
+export function compileEquation(text, variables = []) {
+  const parts = text.split('=')
+  if (parts.length !== 2) throw new Error('方程需要有一个等号。')
+  const names = [...variables, 'y']
+  const left = compileScalar(parts[0], names)
+  const right = compileScalar(parts[1], names)
+  return (values) => {
+    const scope = { x: 0, y: 0, pi: Math.PI, e: Math.E, ...values }
+    return (x, y) => {
+      scope.x = x
+      scope.y = y
+      return left(scope) - right(scope)
+    }
+  }
+}
+
+function missingVariables(text, parameters, implicit) {
+  return Object.fromEntries([...new Set(tokenize(text.toLowerCase()))]
+    .filter((token) => /^[a-df-wz]$/.test(token) && !Object.hasOwn(parameters, token))
+    .map((name) => [name, implicit && name === 'a' ? 3 : implicit && name === 'b' ? 2 : 1]))
 }
 
 function parseCoordinatePair(expression) {
@@ -129,15 +163,27 @@ export function parsePlotInput(input, parameters) {
   const point = parseCoordinatePair(infix)
   if (point) return { kind: 'point', name: point[0], x: valueOf(point[1]), y: valueOf(point[2]) }
   const assignment = infix.match(/^([a-z])\s*=\s*([\s\S]+)$/)
-  if (assignment?.[1] === 'x') return { kind: 'vertical', x: valueOf(assignment[2]), source }
-  if (assignment && assignment[1] !== 'y') {
+  if (assignment && !['x', 'y'].includes(assignment[1])) {
     if (assignment[1] === 'e') throw new Error('e 已保留为自然常数。')
     return { kind: 'parameter', name: assignment[1], value: valueOf(assignment[2]) }
   }
   const named = infix.match(/^([a-z])\s*\(\s*x\s*\)\s*=\s*([\s\S]+)$/)
-  const formula = named?.[2] ?? assignment?.[2] ?? infix
-  compileExpression(formula, names)
-  return { kind: 'function', name: named ? `${named[1]}(x)` : undefined, formula, source }
+  const rightTokens = tokenize((assignment?.[2] ?? '').toLowerCase())
+  const vertical = assignment?.[1] === 'x' && !rightTokens.some((token) =>
+    token === 'x' || token === 'y' || /^[a-df-wz]$/.test(token))
+  if (vertical) return { kind: 'vertical', x: valueOf(assignment[2]), source }
+
+  const implicit = infix.includes('=') && !named && (assignment?.[1] !== 'y' || rightTokens.includes('y'))
+  if (implicit && !tokenize(infix.toLowerCase()).some((token) => token === 'x' || token === 'y')) {
+    throw new Error('方程需要包含坐标 x 或 y。')
+  }
+  const formula = implicit ? infix : named?.[2] ?? assignment?.[2] ?? infix
+  const defaults = missingVariables(formula, parameters, implicit)
+  const available = [...names, ...Object.keys(defaults)]
+  if (implicit) compileEquation(formula, available)
+  else compileExpression(formula, available)
+  const result = { kind: implicit ? 'implicit' : 'function', name: named ? `${named[1]}(x)` : undefined, formula, source }
+  return Object.keys(defaults).length ? { ...result, defaults } : result
 }
 
 function minimize(fn, left, right) {

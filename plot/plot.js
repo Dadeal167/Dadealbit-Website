@@ -1,7 +1,7 @@
 import katex from 'katex'
 import { closestParameter, distance, format, geometryFor, intersections, round, shapeAnchors } from './geometry.mjs'
 import { latexForPreview } from './latex.mjs'
-import { compileExpression, parsePlotInput } from './math.mjs'
+import { compileEquation, compileExpression, parsePlotInput } from './math.mjs'
 import { captureStep, clamp, defaults, freshView, hitTest, maxScale, minScale, paintScene, screenShape, toScreen, toWorld } from './drawing.mjs'
 import { groups, objectName, tools } from './tools.mjs'
 
@@ -152,14 +152,15 @@ function modelGeometry(models) {
   const parameters = Object.fromEntries(models.filter((object) => object.kind === 'parameter').map(({ name, value }) => [name, value]))
   const names = Object.keys(parameters).sort()
   return geometryFor(models, (object) => {
-    const key = object.formula + '|' + names.join(',')
+    const key = object.kind + '|' + object.formula + '|' + names.join(',')
     try {
       if (!formulas.has(key)) {
         if (formulas.size >= 128) formulas.clear()
-        formulas.set(key, compileExpression(object.formula, names))
+        const compile = object.kind === 'implicit' ? compileEquation : compileExpression
+        formulas.set(key, compile(object.formula, names))
       }
       const evaluate = formulas.get(key)
-      return (x) => evaluate(x, parameters)
+      return object.kind === 'implicit' ? evaluate(parameters) : (x) => evaluate(x, parameters)
     } catch { return null }
   })
 }
@@ -168,20 +169,22 @@ function recompute() { resolveShape = modelGeometry(objects) }
 
 function draftRenderables() {
   if (!draftExpression) return []
-  const { kind, name, ...fields } = draftExpression
+  const { kind, name, defaults: parameters = {}, ...fields } = draftExpression
   const previous = name && objects.find((object) => object.name === name)
   if (previous && previous.kind !== kind) return []
   if (kind === 'parameter') {
     if (!previous || fields.value === previous.value) return []
     const resolve = modelGeometry(objects.map((object) => object === previous ? { ...object, ...fields } : object))
     return objects.flatMap((object) => {
-      if (object.hidden || object.kind !== 'function' || !new RegExp(`\\b${name}\\b`, 'i').test(object.formula)) return []
+      if (object.hidden || !['function', 'implicit'].includes(object.kind) || !new RegExp(`\\b${name}\\b`, 'i').test(object.formula)) return []
       const shape = resolve(object.id)
       return shape ? [{ object, shape, screen: screenShape(shape, view, size), draft: true }] : []
     })
   }
   const object = { id: 0, kind, name: name ?? (kind === 'point' ? pointLabel() : ''), color: previous?.color ?? colors[(nextId - 1) % colors.length], ...fields }
-  const shape = modelGeometry([...objects, object])(object.id)
+  const defaultModels = Object.entries(parameters).map(([name, value], index) =>
+    ({ id: -1 - index, kind: 'parameter', name, value }))
+  const shape = modelGeometry([...objects, ...defaultModels, object])(object.id)
   return shape ? [{ object, shape, screen: screenShape(shape, view, size), draft: true }] : []
 }
 
@@ -318,6 +321,7 @@ function refreshList() {
     visibility.dataset.visibility = object.id
     visibility.setAttribute('aria-label', `${visibility.textContent} ${object.name}`)
     item.append(visibility)
+    if (object.kind === 'parameter') item.append(parameterSlider(object))
     return item
   }))
   $('#plot-empty').hidden = Boolean(objects.length)
@@ -341,6 +345,27 @@ function field(label, input) {
   caption.textContent = label
   wrapper.append(caption, input)
   return wrapper
+}
+
+function parameterSlider(object) {
+  const range = document.createElement('input')
+  const bound = Math.max(10, Math.ceil(Math.abs(object.value) / 10) * 10)
+  Object.assign(range, { type: 'range', min: -bound, max: bound, step: 'any', value: object.value })
+  let before
+  range.addEventListener('input', () => {
+    before ??= snapshot()
+    object.value = range.valueAsNumber
+    readout.value = format(object.value)
+    draw()
+    refreshDescriptions()
+  })
+  range.addEventListener('change', () => { if (before) record(before); before = undefined })
+  const readout = document.createElement('output')
+  readout.value = format(object.value)
+  const wrap = field(`${object.name} 的值`, range)
+  wrap.className = 'plot-range'
+  wrap.append(readout)
+  return wrap
 }
 
 function updateField(object, key, attrs, label) {
@@ -374,30 +399,10 @@ function refreshInspector() {
   fields.className = 'settings-grid'
   const heading = document.createElement('h2')
   heading.textContent = '对象属性'
-  if (!['parameter', 'function'].includes(object.kind)) fields.append(updateField(object, 'name', { maxLength: 40 }, '名称'))
+  if (!['parameter', 'function', 'implicit'].includes(object.kind)) fields.append(updateField(object, 'name', { maxLength: 40 }, '名称'))
   fields.append(updateField(object, 'color', { type: 'color' }, '颜色'))
   if (object.kind === 'point') {
     for (const axis of ['x', 'y']) fields.append(updateField(object, axis, { type: 'number', step: 'any', min: -limit, max: limit, required: true }, `${axis} 坐标`))
-  }
-  if (object.kind === 'parameter') {
-    const range = document.createElement('input')
-    const bound = Math.max(10, Math.ceil(Math.abs(object.value) / 10) * 10)
-    Object.assign(range, { type: 'range', min: -bound, max: bound, step: 'any', value: object.value })
-    let before
-    range.addEventListener('input', () => {
-      before ??= snapshot()
-      object.value = range.valueAsNumber
-      readout.value = format(object.value)
-      draw()
-      refreshDescriptions()
-    })
-    range.addEventListener('change', () => { if (before) record(before); before = undefined })
-    const readout = document.createElement('output')
-    readout.value = format(object.value)
-    const wrap = field(`${object.name} 的值`, range)
-    wrap.className = 'plot-range'
-    wrap.append(readout)
-    fields.append(wrap)
   }
   if (resolveShape(object.id)?.type === 'point') {
     const toggle = document.createElement('input')
@@ -634,10 +639,15 @@ $('#expression-form').addEventListener('submit', (event) => {
 function addExpression() {
   expressionError.hidden = true
   try {
-    const { kind, name, ...fields } = parsePlotInput(expressionInput.value, values())
+    const { kind, name, defaults: parameters = {}, ...fields } = parsePlotInput(expressionInput.value, values())
     const before = snapshot()
     const existing = name && objects.find((object) => object.name === name)
     if (existing && existing.kind !== kind) throw new Error('该名称已用于其他对象。')
+    const missing = Object.entries(parameters)
+    if (missing.some(([name]) => objects.some((object) => object.name === name && object.kind !== 'parameter'))) {
+      throw new Error('参数名与已有对象冲突。')
+    }
+    for (const [parameter, value] of missing) objects.push(newObject('parameter', { value }, parameter))
     if (existing) { Object.assign(existing, fields); selected = existing.id }
     else {
       const object = newObject(kind, fields, name)
@@ -893,7 +903,7 @@ function validPlotObject(object, seen) {
   if (kind === 'point') return !refs && numeric(x) && numeric(y)
   if (kind === 'vertical') return !refs && numeric(x) && Boolean(source)
   if (kind === 'parameter') return !refs && /^[a-df-wz]$/.test(name) && numeric(value)
-  if (kind === 'function') return !refs && Boolean(formula && source)
+  if (kind === 'function' || kind === 'implicit') return !refs && Boolean(formula && source)
   if (kind === 'ink') return !refs && Boolean(points)
 
   const tool = Object.hasOwn(tools, kind) ? tools[kind] : null

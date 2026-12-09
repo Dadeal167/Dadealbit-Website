@@ -60,4 +60,4 @@ export const tools = {
   text: { name: '文本', text: true, steps: ['先输入文本，再选择标注位置'] },
 }
 
-export const objectName = (kind) => tools[kind]?.name ?? ({ function: '函数图像', vertical: '垂直直线', parameter: '滑动参数' })[kind] ?? '图形'
+export const objectName = (kind) => tools[kind]?.name ?? ({ function: '函数图像', implicit: '二元方程', vertical: '垂直直线', parameter: '滑动参数' })[kind] ?? '图形'

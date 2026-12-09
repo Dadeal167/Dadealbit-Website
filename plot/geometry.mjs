@@ -283,6 +283,12 @@ export function geometryFor(models, resolveFunction) {
     if (computed.has(id)) return computed.get(id)
     const model = map.get(id)
     if (!model) return null
+    if (model.kind === 'implicit') {
+      const evaluate = resolveFunction?.(model)
+      const shape = evaluate ? { type: 'implicit', evaluate } : null
+      computed.set(id, shape)
+      return shape
+    }
     if (model.kind === 'function') {
       const evaluate = resolveFunction?.(model)
       if (!evaluate) return null
