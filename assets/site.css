@@ -789,6 +789,14 @@ button { font-family: inherit; cursor: pointer; }
   background: linear-gradient(135deg, var(--surface), var(--feature-panel-end, #edf3ff));
 }
 .publishing-note p { max-width: 38rem; color: var(--muted); line-height: 1.625rem; }
+.publishing-note-body { display: grid; gap: .625rem; }
+.publishing-note-links { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; }
+.publishing-note-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  color: var(--accent);
+}
 
 .guide { padding-block: 4rem; }
 .guide-steps {
