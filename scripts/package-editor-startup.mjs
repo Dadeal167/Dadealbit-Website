@@ -7,6 +7,13 @@ export function renderEditorShell(html, releasePath, files) {
     .replace(/<script\s+type="module"(?=[\s>])/i, '<script data-editor-entry type="module"')
     .replace(/<link\s+rel="icon"\s+href="data:,"\s*\/?>/i, `<link rel="icon" href="${appIcon}" type="image/png">`)
     .replace('</head>', () => `<link rel="manifest" href="./${releasePath}manifest.webmanifest">
+  <meta name="description" content="Dadealbit 在线 Markdown 编辑器，支持数学公式实时预览、讲义排版、本地离线草稿与云端同步。">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Dadealbit">
+  <meta property="og:url" content="https://dadealbit.xyz/editor/">
+  <meta property="og:title" content="在线编辑器 · Dadealbit">
+  <meta property="og:description" content="在浏览器里写数学公式、整理笔记和排出讲义，支持离线写作与云端同步。">
+  <meta property="og:image" content="https://dadealbit.xyz/assets/editor-writing-preview.png">
   <link rel="canonical" href="https://dadealbit.xyz/editor/">
   <link rel="apple-touch-icon" href="${appIcon}">
   <meta name="theme-color" content="#f3f7ff">
@@ -16,10 +23,12 @@ export function renderEditorShell(html, releasePath, files) {
 }
 
 const startupHead = `<script>
-    if (location.protocol === 'http:' && ['dadealbit.xyz', 'www.dadealbit.xyz'].includes(location.hostname)) {
-      const secureUrl = new URL(location.href)
-      secureUrl.protocol = 'https:'
-      location.replace(secureUrl.href)
+    if ((location.protocol === 'http:' && ['dadealbit.xyz', 'www.dadealbit.xyz'].includes(location.hostname))
+        || location.hostname === 'www.dadealbit.xyz') {
+      const canonicalUrl = new URL(location.href)
+      canonicalUrl.protocol = 'https:'
+      canonicalUrl.hostname = 'dadealbit.xyz'
+      location.replace(canonicalUrl.href)
     }
     window.addEventListener('error', event => {
       if (event.target instanceof HTMLScriptElement && event.target.hasAttribute('data-editor-entry')) {

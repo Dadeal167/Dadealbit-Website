@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /scripts/
+Disallow: /supabase/
+Disallow: /assets/peel/
+
+Sitemap: https://dadealbit.xyz/sitemap.xml

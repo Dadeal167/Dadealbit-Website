@@ -1,5 +1,6 @@
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const finePointer = matchMedia("(any-pointer: fine)");
+let ensureKaTeX = () => {};
 
 function enableSiteMenu() {
   const trigger = document.querySelector(".site-menu-trigger");
@@ -41,6 +42,7 @@ function enablePreviewTabs() {
       panel.toggleAttribute("data-preview-active", active);
       panel.toggleAttribute("data-preview-before", position < index);
     });
+    if (panels[index]?.id === "preview-quadratic") ensureKaTeX();
   }
 
   tabList.addEventListener("click", (event) => {
@@ -115,13 +117,18 @@ function enableQuadraticPreview() {
     point.setAttribute("cy", String(90 - 25 * k));
   }
 
-  panel.addEventListener("input", update);
+  panel.addEventListener("input", () => {
+    ensureKaTeX();
+    update();
+  });
   update();
 }
 
 function renderInlineMath() {
-  const formulas = document.querySelectorAll(".inline-math[data-latex]");
+  const formulas = Array.from(document.querySelectorAll(".inline-math[data-latex]"));
   if (!formulas.length) return;
+  let katexLoading = false;
+
   function render() {
     for (const formula of formulas) renderInlineFormula(formula);
   }
@@ -131,19 +138,32 @@ function renderInlineMath() {
       render();
       return;
     }
+    if (katexLoading) return;
+    katexLoading = true;
     const script = document.createElement("script");
     script.src = "./image-to-formula/vendor/katex/katex.min.js";
     script.addEventListener("load", render, { once: true });
+    script.addEventListener("error", () => { katexLoading = false; }, { once: true });
     document.head.append(script);
   }
 
+  ensureKaTeX = loadRenderer;
+
+  // Skip formulas inside hidden/inactive preview tabs so KaTeX (~273 KB)
+  // doesn't eagerly download on initial paint before the user switches tabs or scrolls.
+  const observable = formulas.filter((formula) => {
+    const panel = formula.closest(".preview-panel");
+    return !panel || panel.hasAttribute("data-preview-active");
+  });
+
+  if (!observable.length) return;
   if ("IntersectionObserver" in window) {
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       observer.disconnect();
       loadRenderer();
     }, { rootMargin: "240px" });
-    for (const formula of formulas) observer.observe(formula);
+    for (const formula of observable) observer.observe(formula);
   } else loadRenderer();
 }
 

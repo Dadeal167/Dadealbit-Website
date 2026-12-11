@@ -247,6 +247,40 @@ function scheduleTrace() {
   renderTimer = setTimeout(() => generate(signal), 160);
 }
 
+let traceWorker = null;
+let vtracerFallbackPromise = null;
+
+function loadVTracerFallback() {
+  if (window.VTracer) return Promise.resolve(window.VTracer);
+  if (!vtracerFallbackPromise) {
+    vtracerFallbackPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = './vendor/vtracer.js';
+      script.addEventListener('load', () => {
+        if (window.VTracer) resolve(window.VTracer);
+        else reject(new Error('VTracer 未就绪'));
+      }, { once: true });
+      script.addEventListener('error', () => {
+        vtracerFallbackPromise = null;
+        reject(new Error('无法加载 VTracer'));
+      }, { once: true });
+      document.head.append(script);
+    });
+  }
+  return vtracerFallbackPromise;
+}
+
+function disposeTraceWorker() {
+  if (!traceWorker) return;
+  traceWorker.terminate();
+  traceWorker = null;
+}
+
+function getTraceWorker() {
+  if (!traceWorker) traceWorker = new Worker('vector-worker.js');
+  return traceWorker;
+}
+
 async function tracePixels({ data, width, height }, signal) {
   const pixels = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
   const options = {
@@ -254,22 +288,45 @@ async function tracePixels({ data, width, height }, signal) {
     filterSpeckle: reduceSpeckles.checked ? 2 : 0, colorPrecision: 8, layerDifference: 12,
     lengthThreshold: 3.5, spliceThreshold: 40, pathPrecision: 2, optimize: 0
   };
-  if (location.protocol === 'file:') return VTracer.convertPixels(pixels, width, height, options);
-
-  const worker = new Worker('vector-worker.js');
-  try {
-    return await new Promise((resolve, reject) => {
-      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-      worker.addEventListener('message', ({ data: response }) => {
-        if (response.error) reject(new Error(response.error));
-        else resolve(response.svg);
-      }, { once: true });
-      worker.addEventListener('error', event => reject(new Error(event.message || '无法启动 VTracer')), { once: true });
-      worker.postMessage({ pixels, width, height, options }, [pixels.buffer]);
-    });
-  } finally {
-    worker.terminate();
+  if (location.protocol === 'file:') {
+    const vtracer = await loadVTracerFallback();
+    if (signal.aborted) throw signal.reason;
+    return vtracer.convertPixels(pixels, width, height, options);
   }
+
+  const worker = getTraceWorker();
+  return await new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (handler, value) => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener('abort', onAbort);
+      worker.removeEventListener('message', onMessage);
+      worker.removeEventListener('error', onError);
+      handler(value);
+    };
+    const onAbort = () => {
+      // Terminate only when aborting an in-flight trace so slider drags don't queue stale work.
+      disposeTraceWorker();
+      finish(reject, signal.reason);
+    };
+    const onMessage = ({ data: response }) => {
+      if (response.error) finish(reject, new Error(response.error));
+      else finish(resolve, response.svg);
+    };
+    const onError = (event) => {
+      disposeTraceWorker();
+      finish(reject, new Error(event.message || '无法启动 VTracer'));
+    };
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener('abort', onAbort, { once: true });
+    worker.addEventListener('message', onMessage);
+    worker.addEventListener('error', onError);
+    worker.postMessage({ pixels, width, height, options }, [pixels.buffer]);
+  });
 }
 
 async function generate(signal) {

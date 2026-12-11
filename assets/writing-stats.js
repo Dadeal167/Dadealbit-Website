@@ -127,15 +127,27 @@ export async function readLocalWritingDrafts(userId, signal) {
   if (indexed) return indexed;
   const backup = localStorage.getItem(LEGACY_STORE_KEY);
   if (backup !== null) {
-    const { docs } = JSON.parse(backup);
-    if (!Array.isArray(docs)) throw new Error("无法读取本地草稿备份。");
-    const drafts = docs.filter((draft) => typeof draft?.md === "string");
-    if (docs.length && !drafts.length) throw new Error("无法读取本地草稿备份。");
-    return summarizeDrafts(drafts.map((draft) => localWritingDraft(draft, userId)));
+    try {
+      const { docs } = JSON.parse(backup);
+      if (!Array.isArray(docs)) throw new Error("无法读取本地草稿备份。");
+      const drafts = docs.filter((draft) => typeof draft?.md === "string");
+      if (docs.length && !drafts.length) throw new Error("无法读取本地草稿备份。");
+      return summarizeDrafts(drafts.map((draft) => localWritingDraft(draft, userId)));
+    } catch {
+      return { documents: [], legacyWords: 0 };
+    }
   }
   const oldDraft = localStorage.getItem(LEGACY_DRAFT_KEY);
-  const markdown = oldDraft && JSON.parse(oldDraft)?.md;
-  return { documents: [], legacyWords: typeof markdown === "string" ? countMarkdown(markdown) : 0 };
+  let markdown = "";
+  if (oldDraft) {
+    try {
+      const parsed = JSON.parse(oldDraft);
+      if (typeof parsed?.md === "string") markdown = parsed.md;
+    } catch {
+      markdown = "";
+    }
+  }
+  return { documents: [], legacyWords: markdown ? countMarkdown(markdown) : 0 };
 }
 
 export function localWritingWords(drafts, acknowledgements) {

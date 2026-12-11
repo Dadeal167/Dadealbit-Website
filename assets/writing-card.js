@@ -171,13 +171,33 @@ export function createWritingCard(card) {
     tabs[next].focus({ preventScroll: true });
   });
 
+  function withTimeoutSignal(controller, timeoutMs) {
+    if (typeof AbortSignal.any === "function" && typeof AbortSignal.timeout === "function") {
+      return {
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(timeoutMs)]),
+        cleanup() {},
+      };
+    }
+    const merged = new AbortController();
+    const forward = () => merged.abort(controller.signal.reason);
+    controller.signal.addEventListener("abort", forward, { once: true });
+    const timer = setTimeout(() => merged.abort(new DOMException("The operation timed out.", "TimeoutError")), timeoutMs);
+    return {
+      signal: merged.signal,
+      cleanup() {
+        clearTimeout(timer);
+        controller.signal.removeEventListener("abort", forward);
+      },
+    };
+  }
+
   async function refresh(sync = false) {
     if (!userId) return;
     const id = ++requestId;
     const activeAccount = userId;
     activeRequest?.abort();
     activeRequest = new AbortController();
-    const signal = AbortSignal.any([activeRequest.signal, AbortSignal.timeout(sync ? 20000 : 12000)]);
+    const { signal, cleanup } = withTimeoutSignal(activeRequest, sync ? 20000 : 12000);
     syncButton.disabled = true;
     retryButton.disabled = true;
     status.textContent = sync ? "正在同步本机字数…" : "正在读取账号字数…";
@@ -215,6 +235,7 @@ export function createWritingCard(card) {
         ? "暂时无法读取账号字数，统计服务正在配置。"
         : sync ? "暂时无法同步本机字数，请重试。" : "暂时无法读取账号字数。";
     } finally {
+      cleanup();
       if (id === requestId) {
         syncButton.disabled = false;
         retryButton.disabled = false;

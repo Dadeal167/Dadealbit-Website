@@ -14,7 +14,7 @@
 .plot-actions { flex-wrap: wrap; justify-content: flex-end; gap: .375rem; }
 .plot-toolbar, .plot-sidebar, .plot-stage { min-width: 0; border: 1px solid var(--line); border-radius: .875rem; background: #fff; }
 .plot-toolbar { margin-block-end: .75rem; }
-.plot-tool-groups { gap: .375rem; overflow-x: auto; padding: .5rem .5rem .375rem; }
+.plot-tool-groups { flex-wrap: wrap; gap: .375rem; padding: .5rem .5rem .375rem; }
 .plot-group {
   display: inline-flex;
   align-items: center;
