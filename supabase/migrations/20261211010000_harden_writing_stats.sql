@@ -1,16 +1,27 @@
--- Additive security hardening for writing stats tables and legacy RPCs.
--- Preserves 20261209090000_dadealbit_writing_initial_and_history.sql RPC signatures and history logic.
+-- Additive, fully idempotent security hardening for writing stats tables and legacy RPCs.
+-- Safe to run directly in Supabase SQL Editor; preserves active SECURITY DEFINER RPCs:
+--   - public.read_dadealbit_document_writing_stats()
+--   - public.sync_dadealbit_document_writing_stats(uuid, jsonb, text)
 begin;
 
--- Revoke legacy direct table access so all writes must flow through SECURITY DEFINER RPCs
-revoke select, insert, update, delete on table public.dadealbit_writing_stats from public, anon, authenticated;
-revoke select, insert, update, delete on table public.dadealbit_writing_events from public, anon, authenticated;
-revoke select, insert, update, delete on table public.dadealbit_writing_documents from public, anon, authenticated;
-revoke select, insert, update, delete on table public.dadealbit_writing_document_additions from public, anon, authenticated;
-
--- Revoke obsolete v1 RPCs if still present
 do $$
+declare
+  tbl text;
 begin
+  -- Revoke direct table access so all reads/writes flow exclusively through SECURITY DEFINER RPCs
+  foreach tbl in array array[
+    'public.dadealbit_writing_stats',
+    'public.dadealbit_writing_events',
+    'public.dadealbit_writing_accounts',
+    'public.dadealbit_writing_documents',
+    'public.dadealbit_writing_document_additions'
+  ] loop
+    if to_regclass(tbl) is not null then
+      execute format('revoke all on table %s from public, anon, authenticated', tbl);
+    end if;
+  end loop;
+
+  -- Revoke obsolete v1 RPCs if still present
   if to_regprocedure('public.read_dadealbit_writing_stats()') is not null then
     revoke execute on function public.read_dadealbit_writing_stats() from public, anon, authenticated;
   end if;
