@@ -1,4 +1,4 @@
-import { localWritingWords, readLocalWritingDrafts, readWritingPeriods, syncWritingDrafts } from "./writing-stats.js?v=5";
+import { localWritingWords, readLocalWritingDrafts, readWritingPeriods, syncWritingDrafts } from "./writing-stats.js?v=6";
 import { StackedBars } from "./StackedBars.js";
 
 const rangeCaptions = {

@@ -61,9 +61,7 @@ assert.ok(robots.includes('Sitemap: https://dadealbit.xyz/sitemap.xml'), 'robots
 for (const [filename, path] of [['index.html', ''], ['plot/index.html', 'plot/'], ['image-to-formula/index.html', 'image-to-formula/']]) {
   const html = htmlContents.get(filename)
   assert.ok(html.includes(`rel="canonical" href="https://dadealbit.xyz/${path}"`), `Missing canonical URL for ${filename}`)
-  if (path) {
-    assert.ok(html.includes(`property="og:url" content="https://dadealbit.xyz/${path}"`), `Missing og:url for ${filename}`)
-  }
+  assert.ok(html.includes(`property="og:url" content="https://dadealbit.xyz/${path}"`), `Missing og:url for ${filename}`)
 }
 
 // Guard against unreferenced orphan images/icons re-entering assets/

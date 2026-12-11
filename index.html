@@ -6,24 +6,44 @@
   <meta name="theme-color" content="#fdfbff">
   <meta name="description" content="在 Dadealbit Markdown 编辑器里写数学题解、公式笔记和讲义，直接预览排版，导出 Markdown、Word 或 PDF。">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Dadealbit">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:url" content="https://dadealbit.xyz/">
   <meta property="og:title" content="Dadealbit Markdown 编辑器">
   <meta property="og:description" content="写公式、整理笔记、排出讲义。打开浏览器即可开始。">
   <meta property="og:image" content="https://dadealbit.xyz/assets/editor-writing-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Dadealbit Markdown 编辑器">
+  <meta name="twitter:description" content="写公式、整理笔记、排出讲义。打开浏览器即可开始。">
+  <meta name="twitter:image" content="https://dadealbit.xyz/assets/editor-writing-preview.png">
   <link rel="icon" href="./assets/mark.webp" type="image/webp" sizes="100x100">
   <link rel="canonical" href="https://dadealbit.xyz/">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Dadealbit Markdown 编辑器",
+    "url": "https://dadealbit.xyz/",
+    "applicationCategory": "ProductivityApplication",
+    "operatingSystem": "Web, Windows, macOS, Linux",
+    "inLanguage": "zh-CN",
+    "description": "面向数学写作和教学的本地与在线 Markdown 编辑器，支持所见即所得公式排版、坐标绘图与 Word/PDF/知乎导出。",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" }
+  }
+  </script>
   <script src="./assets/site-tone.js?v=2"></script>
   <link rel="stylesheet" href="./assets/site.css?v=25">
   <link rel="stylesheet" href="./assets/account.css?v=7">
   <link rel="stylesheet" href="./assets/eye-tracker.css">
   <link rel="stylesheet" href="./assets/editor-peel.css?v=2">
   <link rel="stylesheet" href="./assets/home-lab.css?v=2">
-  <script src="./assets/pointer.js" defer></script>
-  <script src="./assets/site.js?v=17" defer></script>
+  <script src="./assets/pointer.js?v=2" defer></script>
+  <script src="./assets/site.js?v=18" defer></script>
   <script src="./assets/home-seasons.js?v=2" defer></script>
   <script src="./assets/site-glass.js?v=3" defer></script>
   <script src="./assets/editor-peel.js?v=2" defer></script>
   <script src="./assets/home-lab.js?v=1" defer></script>
-  <script type="module" src="./assets/account.js?v=5"></script>
+  <script type="module" src="./assets/account.js?v=6"></script>
   <script type="module" src="./assets/eye-tracker.js"></script>
   <title>Dadealbit Markdown 编辑器</title>
 </head>
@@ -186,13 +206,13 @@
               <div class="preview-panel" id="preview-workspace" role="tabpanel" aria-labelledby="preview-tab-workspace" hidden>
                 <a class="preview-media" href="./assets/editor-preview.png" target="_blank" rel="noopener"
                   aria-label="查看本地工作区原图，在新标签页打开">
-                  <img src="./assets/editor-preview.png" alt="本地工作区按等价公式找到两份讲义" width="1500" height="950" decoding="async" loading="lazy">
+                  <img src="./assets/editor-preview.webp" alt="本地工作区按等价公式找到两份讲义" width="1500" height="950" decoding="async" loading="lazy">
                 </a>
               </div>
               <div class="preview-panel" id="preview-export" role="tabpanel" aria-labelledby="preview-tab-export" hidden>
                 <a class="preview-media" href="./assets/export-preflight.png" target="_blank" rel="noopener"
                   aria-label="查看导出检查原图，在新标签页打开">
-                  <img src="./assets/export-preflight.png" alt="导出检查报告提示公式引用失效并提供定位操作" width="990" height="411" decoding="async" loading="lazy">
+                  <img src="./assets/export-preflight.webp" alt="导出检查报告提示公式引用失效并提供定位操作" width="990" height="411" decoding="async" loading="lazy">
                 </a>
               </div>
             </div>
@@ -245,7 +265,7 @@
         </dl>
       </div>
       <figure class="detail-media" data-edge-glow>
-        <img src="./assets/editor-formula.png" alt="公式编辑器左侧输入 LaTeX，右侧显示求和公式的排版预览" width="1560" height="1080" loading="lazy" decoding="async">
+        <img src="./assets/editor-formula.webp" alt="公式编辑器左侧输入 LaTeX，右侧显示求和公式的排版预览" width="1560" height="1080" loading="lazy" decoding="async">
         <figcaption class="caption-2">公式输入、符号面板与实时预览</figcaption>
       </figure>
     </section>
@@ -275,7 +295,7 @@
           </dl>
         </div>
         <figure class="detail-media" data-edge-glow>
-          <img src="./assets/editor-preview.png" alt="本地工作区用公式 x^2-4x+3 找到了两篇 Markdown 讲义" width="1500" height="950" loading="lazy" decoding="async">
+          <img src="./assets/editor-preview.webp" alt="本地工作区用公式 x^2-4x+3 找到了两篇 Markdown 讲义" width="1500" height="950" loading="lazy" decoding="async">
           <figcaption class="caption-2">在多篇讲义里搜索同一个公式</figcaption>
         </figure>
       </div>
@@ -331,7 +351,7 @@
         </dl>
       </div>
       <figure class="detail-media mint-media" data-edge-glow>
-        <img src="./assets/export-preflight.png" alt="PDF 导出前检查发现失效的公式引用，并提供定位按钮" width="990" height="411" loading="lazy" decoding="async">
+        <img src="./assets/export-preflight.webp" alt="PDF 导出前检查发现失效的公式引用，并提供定位按钮" width="990" height="411" loading="lazy" decoding="async">
         <figcaption class="caption-2">导出 PDF 前定位失效的公式引用</figcaption>
       </figure>
     </section>
