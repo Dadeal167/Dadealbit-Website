@@ -51,6 +51,15 @@ const retained = (await readdir(new URL('editor/releases/', root), { withFileTyp
 assert.ok(retained.length <= 2, 'The site should retain at most two online editor releases')
 for (const entry of retained) await stat(new URL(`editor/shell-${entry.name}.html`, root))
 
+// Guard against accidentally shipping an online editor build without Supabase cloud sync config
+const activeEntryMatch = /src="\.\/(releases\/[^"]+\/assets\/index-[^"]+\.js)"/.exec(htmlContents.get(live) ?? '')
+assert.ok(activeEntryMatch, 'Could not locate active online editor entry bundle in editor/index.html')
+const activeEntryBundle = await readFile(new URL(`editor/${activeEntryMatch[1]}`, root), 'utf8')
+assert.ok(
+  activeEntryBundle.includes('.supabase.co') && activeEntryBundle.includes('sb_publishable_'),
+  `Active online editor bundle ${activeEntryMatch[1]} is missing Supabase cloud sync config (VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY)`,
+)
+
 const sitemap = await readFile(new URL('sitemap.xml', root), 'utf8')
 assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]),
   ['https://dadealbit.xyz/', 'https://dadealbit.xyz/editor/', 'https://dadealbit.xyz/plot/', 'https://dadealbit.xyz/image-to-formula/'])
