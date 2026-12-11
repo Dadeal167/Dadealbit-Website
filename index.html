@@ -32,13 +32,13 @@
   }
   </script>
   <script src="./assets/site-tone.js?v=2"></script>
-  <link rel="stylesheet" href="./assets/site.css?v=25">
-  <link rel="stylesheet" href="./assets/account.css?v=7">
+  <link rel="stylesheet" href="./assets/site.css?v=26">
+  <link rel="stylesheet" href="./assets/account.css?v=8">
   <link rel="stylesheet" href="./assets/eye-tracker.css">
   <link rel="stylesheet" href="./assets/editor-peel.css?v=2">
   <link rel="stylesheet" href="./assets/home-lab.css?v=2">
   <script src="./assets/pointer.js?v=2" defer></script>
-  <script src="./assets/site.js?v=18" defer></script>
+  <script src="./assets/site.js?v=19" defer></script>
   <script src="./assets/home-seasons.js?v=2" defer></script>
   <script src="./assets/site-glass.js?v=3" defer></script>
   <script src="./assets/editor-peel.js?v=2" defer></script>
@@ -60,7 +60,6 @@
         <nav class="site-nav" aria-label="网站导航" data-glass-lens="hover" data-glass-controls>
           <a class="title-4" href="#features">功能</a>
           <a class="title-4 nav-quickstart" href="#quickstart">快速上手</a>
-          <a class="title-4 nav-migration" href="#migration">迁移草稿</a>
         </nav>
         <button class="button secondary account-open" type="button" data-account-open aria-haspopup="dialog"
           aria-controls="site-account-dialog" hidden>
@@ -79,7 +78,6 @@
               </button>
             </div>
             <a class="site-menu-quickstart" href="#quickstart">快速上手</a>
-            <a class="site-menu-migration" href="#migration">迁移草稿</a>
             <a href="./plot/index.html">坐标绘图</a>
             <a href="./image-to-formula/index.html">图片转公式</a>
             <a href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor">GitHub</a>
@@ -358,7 +356,7 @@
 
     <aside class="shell publishing-note" aria-labelledby="zhihu-title" data-reveal data-edge-glow>
       <h2 class="heading-5" id="zhihu-title">继续在知乎编辑</h2>
-      <p class="body-3">如果这篇题解还想发到知乎，可以把「知乎用 .md」导入文章编辑器。Windows 用户也可以用知乎助手先存草稿，再去知乎检查公式、表格和配图。</p>
+      <p class="body-3">可以把已有的知乎文章或回答通过链接直接导入编辑器整理；写好的题解也能导出「知乎用 .md」继续编辑，Windows 用户还可用知乎助手一键存草稿，再去知乎核对公式、表格和配图。</p>
     </aside>
 
     <section class="detail-band mint-band" id="quickstart" aria-labelledby="quickstart-title">
@@ -387,17 +385,6 @@
       </div>
     </section>
 
-    <section class="shell migration" id="migration" aria-labelledby="migration-title" data-reveal>
-      <div>
-        <h2 class="heading-3" id="migration-title">迁移已有草稿</h2>
-        <p class="body-3">浏览器按网站地址保存草稿。换到新地址时，可以通过文档库备份迁移。</p>
-      </div>
-      <ol class="body-3">
-        <li>用原来的浏览器<a href="https://dadeal167.github.io/Dadeal.bit-Markdown-Editor/">打开旧版编辑器</a>，依次选择「文档」「备份全部文档」。</li>
-        <li><a href="./editor/index.html">打开新站编辑器</a>，依次选择「文档」「恢复备份」，选中刚下载的 JSON 文件。</li>
-      </ol>
-    </section>
-
     <section class="shell faq" id="faq" aria-labelledby="faq-title" data-reveal>
       <div>
         <h2 class="heading-3" id="faq-title">常见问题</h2>
@@ -407,6 +394,10 @@
         <details>
           <summary class="title-3">草稿和图片存在哪里？</summary>
           <p class="body-3">草稿和文档里已嵌入的图片保存在当前浏览器的数据里。清除浏览器数据也会删除这些草稿，重要文档可以提前另存为 .md 或备份整个文档库。</p>
+        </details>
+        <details>
+          <summary class="title-3">登录后会同步什么？本地草稿会上传吗？</summary>
+          <p class="body-3">在首页登录并点击「同步本机字数」时，只会同步各篇草稿的字数与修订时间，用于统计写作字数与趋势图；除非你在编辑器里主动开启云端文档，否则草稿正文仍只保存在当前浏览器里。</p>
         </details>
         <details>
           <summary class="title-3">导入 Markdown 后，图片为什么没显示？</summary>
@@ -423,6 +414,10 @@
         <details>
           <summary class="title-3">哪些功能需要 Windows？</summary>
           <p class="body-3">单文件 HTML 可用浏览器打开。独立桌面模式和知乎助手提供 Windows 版本。</p>
+        </details>
+        <details id="migration">
+          <summary class="title-3">如何从旧版 GitHub Pages 迁移草稿？</summary>
+          <p class="body-3">浏览器按网站地址保存草稿。用原来的浏览器<a href="https://dadeal167.github.io/Dadeal.bit-Markdown-Editor/">打开旧版编辑器</a>，依次选择「文档」「备份全部文档」；再<a href="./editor/index.html">打开新站编辑器</a>，依次选择「文档」「恢复备份」，选中刚下载的 JSON 文件即可。</p>
         </details>
       </div>
     </section>

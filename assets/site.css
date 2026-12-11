@@ -697,7 +697,7 @@ button { font-family: inherit; cursor: pointer; }
   padding-block: 2.5rem 4rem;
   border-block-start: 1px solid var(--line);
 }
-.overview p, .detail-copy > p, .migration p, .next-steps p {
+.overview p, .detail-copy > p, .next-steps p {
   max-width: 31rem;
   margin-block-start: 1rem;
   color: var(--muted);
@@ -808,20 +808,21 @@ button { font-family: inherit; cursor: pointer; }
 .guide-steps li::marker { color: var(--accent); font-weight: 600; }
 .guide-steps h3 { display: inline; }
 .guide-steps p { margin-block-start: .75rem; color: var(--muted); line-height: 1.625rem; }
-.guide-steps a, .faq a {
+.guide-steps a, .faq > div > a {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
   margin-block-start: .25rem;
   color: var(--accent);
 }
+.faq-list details a { color: var(--accent); }
 
 .faq {
   display: grid;
   grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
   align-items: start;
   gap: 4rem;
-  padding-block: 0 5rem;
+  padding-block: 4.5rem 5rem;
 }
 .faq-list { display: grid; gap: .5rem; }
 .faq-list details {
@@ -900,24 +901,11 @@ button { font-family: inherit; cursor: pointer; }
 .word-reveal-ready span { opacity: .32; transition: opacity 650ms var(--ease-out); }
 .word-reveal-ready span.is-visible { opacity: 1; }
 
-.migration, .next-steps {
+.next-steps {
   display: grid;
   grid-template-columns: .8fr 1fr;
-  align-items: start;
-  gap: 4rem;
-  padding-block: 5rem;
-}
-.migration ol {
-  display: grid;
-  gap: 1rem;
-  padding-inline-start: 1.5rem;
-  margin: 0;
-  color: var(--muted);
-}
-.migration li { padding-inline-start: .5rem; }
-.migration a { color: var(--accent); }
-.next-steps {
   align-items: center;
+  gap: 4rem;
   padding: 2rem;
   margin-block-end: 4rem;
   border: 1px solid var(--line);
@@ -979,7 +967,7 @@ button { font-family: inherit; cursor: pointer; }
   .hero-content { width: calc(100% - 3rem); grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   .hero h1 { font-size: 2.75rem; }
   .heading-2 { font-size: 2.25rem; line-height: 2.5rem; }
-  .overview, .publishing-note, .guide-steps, .faq, .migration, .next-steps {
+  .overview, .publishing-note, .guide-steps, .faq, .next-steps {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
   }
@@ -992,9 +980,8 @@ button { font-family: inherit; cursor: pointer; }
   .detail-copy { max-width: 36rem; }
   .heading-3 { font-size: 1.875rem; line-height: 2.25rem; }
   .publishing-note { margin-block-end: 3rem; }
-  .faq { padding-block-end: 3rem; }
+  .faq { padding-block: 3rem; }
   .tagline { padding-block: 4rem; }
-  .migration { padding-block: 3rem; }
   .next-steps { padding: 1.5rem; }
   .actions { justify-content: flex-start; }
 }

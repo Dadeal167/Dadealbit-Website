@@ -32,8 +32,6 @@
   border-radius: .375rem .375rem .125rem .125rem;
 }
 
-.site-menu .site-menu-migration { display: none; }
-
 .account-dialog {
   width: min(27rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
@@ -304,12 +302,6 @@
   @supports selector(:popover-open) {
     .header-actions:has(> .account-open:not([hidden])) .nav-quickstart { display: none; }
     .header-actions:has(> .account-open:not([hidden])) .site-menu-quickstart { display: flex; }
-  }
-}
-@media (max-width: 27rem) {
-  @supports selector(:popover-open) {
-    .header-actions:has(> .account-open:not([hidden])) .nav-migration { display: none; }
-    .header-actions:has(> .account-open:not([hidden])) .site-menu-migration { display: flex; }
   }
 }
 @media (prefers-reduced-motion: no-preference) {

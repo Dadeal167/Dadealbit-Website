@@ -379,7 +379,23 @@ function enableEdgeGlow() {
   finePointer.addEventListener("change", clearGlow);
 }
 
+function openHashDetails() {
+  const expand = (hash) => {
+    const id = hash.replace(/^#/, "");
+    if (!id) return;
+    const target = document.getElementById(id);
+    if (target instanceof HTMLDetailsElement) target.open = true;
+  };
+  expand(location.hash);
+  window.addEventListener("hashchange", () => expand(location.hash));
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (link) expand(link.getAttribute("href") || "");
+  });
+}
+
 enableSiteMenu();
+openHashDetails();
 enablePreviewTabs();
 enableQuadraticPreview();
 renderInlineMath();
