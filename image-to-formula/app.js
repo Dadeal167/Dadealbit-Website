@@ -277,7 +277,7 @@ function disposeTraceWorker() {
 }
 
 function getTraceWorker() {
-  if (!traceWorker) traceWorker = new Worker('vector-worker.js');
+  if (!traceWorker) traceWorker = new Worker('vector-worker.js?v=2');
   return traceWorker;
 }
 
@@ -286,12 +286,13 @@ async function tracePixels({ data, width, height }, signal) {
   const options = {
     hierarchical: 'stacked', mode: 'spline',
     filterSpeckle: reduceSpeckles.checked ? 2 : 0, colorPrecision: 8, layerDifference: 12,
-    lengthThreshold: 3.5, spliceThreshold: 40, pathPrecision: 2, optimize: 0
+    lengthThreshold: 3.5, spliceThreshold: 25, pathPrecision: 2, optimize: 0
   };
   if (location.protocol === 'file:') {
     const vtracer = await loadVTracerFallback();
     if (signal.aborted) throw signal.reason;
-    return vtracer.convertPixels(pixels, width, height, options);
+    const input = options.filterSpeckle > 0 ? EquationTraceCleanup.cleanTraceEdges(pixels, width, height) : pixels;
+    return vtracer.convertPixels(input, width, height, options);
   }
 
   const worker = getTraceWorker();
