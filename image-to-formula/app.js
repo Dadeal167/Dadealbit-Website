@@ -277,7 +277,7 @@ function disposeTraceWorker() {
 }
 
 function getTraceWorker() {
-  if (!traceWorker) traceWorker = new Worker('vector-worker.js?v=2');
+  if (!traceWorker) traceWorker = new Worker('vector-worker.js?v=3');
   return traceWorker;
 }
 
@@ -291,7 +291,7 @@ async function tracePixels({ data, width, height }, signal) {
   if (location.protocol === 'file:') {
     const vtracer = await loadVTracerFallback();
     if (signal.aborted) throw signal.reason;
-    const input = options.filterSpeckle > 0 ? EquationTraceCleanup.cleanTraceEdges(pixels, width, height) : pixels;
+    const input = options.filterSpeckle > 0 ? EquationTraceCleanup.prepareTracePixels(pixels, width, height) : pixels;
     return vtracer.convertPixels(input, width, height, options);
   }
 
@@ -340,7 +340,8 @@ async function generate(signal) {
     const pixels = sampler.getImageData(0, 0, scratch.width, scratch.height);
     const svg = await tracePixels(pixels, signal);
     if (signal.aborted) return;
-    result = EquationVector.fromSvg(svg, pixels.width, pixels.height, colors.valueAsNumber);
+    result = EquationVector.fromSvg(svg, pixels.width, pixels.height, colors.valueAsNumber,
+      () => sampler.getImageData(0, 0, pixels.width, pixels.height));
     showResult(result);
     const count = result.regions.length;
     if (count > 1000) setStatus('公式较多，可以降低精度或颜色上限。');

@@ -86,7 +86,7 @@ try {
   await page.addScriptTag({ url: `${baseUrl}/image-to-formula/vendor/vtracer.js` });
   const metrics = await page.evaluate(async () => {
     const VTracer = window.VTracer;
-    const { cleanTraceEdges } = window.EquationTraceCleanup;
+    const { prepareTracePixels } = window.EquationTraceCleanup;
     const EquationVector = window.EquationVector;
     const sat = window.exampleImage();
 
@@ -102,7 +102,7 @@ try {
       sctx.drawImage(sat, 0, 0, w, h);
       const sd = sctx.getImageData(0, 0, w, h);
       const raw = new Uint8Array(sd.data.buffer.slice(0));
-      const input = filterSpeckle > 0 ? cleanTraceEdges(raw, w, h) : raw;
+      const input = filterSpeckle > 0 ? prepareTracePixels(raw, w, h) : raw;
 
       const opts = {
         hierarchical: 'stacked', mode: 'spline',
@@ -110,7 +110,7 @@ try {
         lengthThreshold: 3.5, spliceThreshold: 25, pathPrecision: 2, optimize: 0,
       };
       const rawSvg = VTracer.convertPixels(input, w, h, opts);
-      const vec = EquationVector.fromSvg(rawSvg, w, h, 24);
+      const vec = EquationVector.fromSvg(rawSvg, w, h, 24, () => sd);
       const svg = EquationVector.toSvg(vec, false);
 
       const outCanvas = document.createElement('canvas');
