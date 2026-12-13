@@ -141,3 +141,11 @@
   .art-toolbar h2 { width: 100%; }
   .art-toolbar { gap: .35rem; }
 }
+
+.art-roi-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .55rem; padding: .4rem .8rem .5rem; min-height: 2.5rem; border-top: 1px solid var(--line); }
+.art-roi-controls .art-button { min-height: 2rem; padding: .28rem .65rem; font-size: .78rem; }
+.art-roi-controls .art-button[aria-pressed="true"] { border-color: var(--accent); background: var(--art-tint); color: var(--accent); }
+.art-roi-controls [hidden], .art-roi-box[hidden] { display: none; }
+.art-stage[data-roi-selecting="true"] { cursor: crosshair; touch-action: none; user-select: none; }
+.art-roi-box { position: absolute; z-index: 1; box-sizing: border-box; border: 1px solid var(--accent);
+  box-shadow: 0 0 0 1px #fff8; background: #8b5cf618; pointer-events: none; }

@@ -46,6 +46,99 @@ let selectionOutline;
 let zoom = 1;
 let pan = { x: 0, y: 0 };
 
+const roiSelect = byId('roi-select');
+const roiClear = byId('roi-clear');
+const roiBox = byId('roi-box');
+const roiInfo = byId('roi-info');
+let roiPreset = new URLSearchParams(location.search).get('roi');
+let roi = null;
+let roiGesture = null;
+let roiSelecting = false;
+let roiModule;
+
+function parseRoi(value, image) {
+  const parts = value?.trim().split(',');
+  if (!parts || parts.length !== 4 || parts.some(s => !/^\s*\d{1,7}\s*$/.test(s))) return null;
+  const [x, y, width, height] = parts.map(Number);
+  return checkedRoi(x, y, x + width, y + height, image);
+}
+function checkedRoi(x0,y0,x1,y1,image) {
+  const x=Math.max(0,Math.floor(Math.min(x0,x1))), y=Math.max(0,Math.floor(Math.min(y0,y1)));
+  const w=Math.min(image.width,Math.ceil(Math.max(x0,x1)))-x;
+  const h=Math.min(image.height,Math.ceil(Math.max(y0,y1)))-y;
+  return w>=4 && h>=4 ? {x,y,w,h} : null;
+}
+function refreshRoiBox() {
+  const rect=roiGesture?.rect ?? roi;
+  roiBox.hidden=!rect;
+  if(!rect || !source)return;
+  const pic=canvas.getBoundingClientRect(), stage=sourceStage.getBoundingClientRect();
+  const sx=pic.width/source.width, sy=pic.height/source.height;
+  Object.assign(roiBox.style,{left:`${pic.left-stage.left+rect.x*sx}px`,top:`${pic.top-stage.top+rect.y*sy}px`,
+    width:`${rect.w*sx}px`,height:`${rect.h*sy}px`});
+}
+function setRoiSelecting(active) {
+  roiSelecting=active;
+  roiSelect.setAttribute('aria-pressed',String(active));
+  if(active)sourceStage.dataset.roiSelecting='true';
+  else delete sourceStage.dataset.roiSelecting;
+}
+function commitRoi(rect) {
+  roiPreset=null;
+  if(new URLSearchParams(location.search).has('roi')) {
+    try { const url=new URL(location.href); url.searchParams.delete('roi'); history.replaceState(null,'',url); } catch { /* file: */ }
+  }
+  roi=rect;roiClear.hidden=!rect;
+  roiInfo.textContent=rect?'正在重描精细框…':'';
+  refreshRoiBox();scheduleTrace();
+}
+function localPoint(event) {
+  const box=canvas.getBoundingClientRect();
+  const x=(event.clientX-box.left)*source.width/box.width, y=(event.clientY-box.top)*source.height/box.height;
+  return {x,y};
+}
+roiSelect.addEventListener('click',()=>{
+  if(!source)return;
+  setRoiSelecting(!roiSelecting);
+  if(roiSelecting)roiInfo.textContent='在原图拖动选择范围';
+  else roiInfo.textContent=roi?'精细框已选':'';
+});
+roiClear.addEventListener('click',()=>{roiGesture=null;setRoiSelecting(false);commitRoi(null);});
+sourceStage.addEventListener('pointerdown',event=>{
+  if(!roiSelecting || !source || event.target!==canvas || !event.isPrimary || event.button!==0)return;
+  event.preventDefault();
+  roiGesture={id:event.pointerId,start:localPoint(event),rect:null};
+  sourceStage.setPointerCapture(event.pointerId);
+});
+sourceStage.addEventListener('pointermove',event=>{
+  if(roiGesture?.id!==event.pointerId)return;
+  const {start}=roiGesture, dest=localPoint(event);
+  roiGesture.rect=checkedRoi(start.x,start.y,dest.x,dest.y,source);
+  refreshRoiBox();
+});
+function releaseRoi(event) {
+  if(roiGesture?.id!==event.pointerId)return;
+  const {start}=roiGesture, dest=localPoint(event);
+  const next=event.type==='pointerup'?checkedRoi(start.x,start.y,dest.x,dest.y,source):null;
+  roiGesture=null;setRoiSelecting(false);
+  if(next)commitRoi(next);
+  else { roiInfo.textContent=roi?'精细框已选':'';refreshRoiBox(); }
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])sourceStage.addEventListener(type,releaseRoi);
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape' && roiSelecting){roiGesture=null;setRoiSelecting(false);roiInfo.textContent=roi?'精细框已选':'';refreshRoiBox();}
+});
+function getRoiModule() {
+  if(!roiModule)roiModule=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='./trace-roi.js?v=1';
+    script.onload=()=>resolve(window.EquationTraceRoi);
+    script.onerror=()=>{roiModule=null;script.remove();reject(new Error('无法加载精细重描'));};
+    document.head.append(script);
+  });
+  return roiModule;
+}
+
 function exampleImage() {
   const image = document.createElement('canvas');
   image.width = 720;
@@ -117,6 +210,7 @@ function fit(stage, element, width, height) {
 
 function layoutPreviews() {
   if (source) fit(sourceStage, canvas, source.width, source.height);
+  if (roi || roiGesture) refreshRoiBox();
   if (result) fit(resultStage, preview, result.width, result.height);
 }
 
@@ -145,7 +239,7 @@ function setZoom(next) {
 function enableStageInteractions(stage, frame, selectable = false) {
   let gesture;
   stage.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || (!selectable && zoom === 1)) return;
+    if (!event.isPrimary || event.button !== 0 || (!selectable && zoom === 1) || (stage===sourceStage && roiSelecting)) return;
     gesture = { id: event.pointerId, startX: event.clientX, startY: event.clientY, startPan: pan, moved: false };
     stage.setPointerCapture(event.pointerId);
   });
@@ -200,6 +294,9 @@ function useSource(image, name, savedSource) {
   const width = image.naturalWidth || image.width;
   const height = image.naturalHeight || image.height;
   source = { image, name, width, height, savedSource };
+  roiGesture=null;setRoiSelecting(false);
+  roi=parseRoi(roiPreset,source);roiClear.hidden=!roi;roiBox.hidden=!roi;
+  roiInfo.textContent=roi?'正在重描精细框…':'';
   for (const setting of [colors, resolution, reduceSpeckles, outline]) setting.disabled = false;
   const factor = Math.min(1, 1000 / Math.max(width, height));
   canvas.width = Math.max(1, Math.round(width * factor));
@@ -277,21 +374,22 @@ function disposeTraceWorker() {
 }
 
 function getTraceWorker() {
-  if (!traceWorker) traceWorker = new Worker('vector-worker.js?v=3');
+  if (!traceWorker) traceWorker = new Worker('vector-worker.js?v=4');
   return traceWorker;
 }
 
-async function tracePixels({ data, width, height }, signal) {
+async function tracePixels({ data, width, height }, signal, overrides) {
   const pixels = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
   const options = {
     hierarchical: 'stacked', mode: 'spline',
     filterSpeckle: reduceSpeckles.checked ? 2 : 0, colorPrecision: 8, layerDifference: 12,
     lengthThreshold: 3.5, spliceThreshold: 25, pathPrecision: 2, optimize: 0
   };
+  if (overrides) Object.assign(options,overrides);
   if (location.protocol === 'file:') {
     const vtracer = await loadVTracerFallback();
     if (signal.aborted) throw signal.reason;
-    const input = options.filterSpeckle > 0 ? EquationTraceCleanup.prepareTracePixels(pixels, width, height) : pixels;
+    const input = (overrides || options.filterSpeckle > 0) ? EquationTraceCleanup.prepareTracePixels(pixels, width, height) : pixels;
     return vtracer.convertPixels(input, width, height, options);
   }
 
@@ -326,7 +424,8 @@ async function tracePixels({ data, width, height }, signal) {
     signal.addEventListener('abort', onAbort, { once: true });
     worker.addEventListener('message', onMessage);
     worker.addEventListener('error', onError);
-    worker.postMessage({ pixels, width, height, options }, [pixels.buffer]);
+    worker.postMessage(overrides ? { pixels, width, height, options, forceCleanup: true } :
+      { pixels, width, height, options }, [pixels.buffer]);
   });
 }
 
@@ -340,8 +439,28 @@ async function generate(signal) {
     const pixels = sampler.getImageData(0, 0, scratch.width, scratch.height);
     const svg = await tracePixels(pixels, signal);
     if (signal.aborted) return;
-    result = EquationVector.fromSvg(svg, pixels.width, pixels.height, colors.valueAsNumber,
+    const drawing = EquationVector.fromSvg(svg, pixels.width, pixels.height, colors.valueAsNumber,
       () => sampler.getImageData(0, 0, pixels.width, pixels.height));
+    const box=roi;
+    if(box){
+      const start=performance.now(), original=source;
+      try {
+        const detail=await getRoiModule();
+        if(signal.aborted)return;
+        const extra=await detail.trace(drawing,original,box,colors.valueAsNumber,tracePixels,signal);
+        if(signal.aborted)return;
+        if(extra.length){
+          drawing.regions.push(...extra);
+          drawing.roiCount=extra.length;
+          drawing.roiMs=Math.round(performance.now()-start);
+          roiInfo.textContent=`精细框 +${extra.length} 个色块 · ${drawing.roiMs} ms`;
+        }else roiInfo.textContent='精细框未追加色块（透明或超过预算）';
+      } catch {
+        if(signal.aborted)return;
+        roiInfo.textContent='精细框重描失败，已保留底图';
+      }
+    }
+    result=drawing;
     showResult(result);
     const count = result.regions.length;
     if (count > 1000) setStatus('公式较多，可以降低精度或颜色上限。');
@@ -566,7 +685,9 @@ insertArtwork.addEventListener('click', async () => {
   setStatus('正在准备配图…');
   try {
     await sendArtworkToEditor(() => makeArtworkPng(drawing, settings.outline), alt,
-      () => ({ ...settings, source: captureArtworkSource(original) }));
+      // The current editor schema does not persist ROI metadata. Send the
+      // exact composed PNG rather than saving a project that reopens without it.
+      () => drawing.roiCount ? undefined : ({ ...settings, source: captureArtworkSource(original) }));
     if (!artworkEmbedded) setStatus('配图已送到编辑器，请在那里确认插入。');
   } catch (error) {
     setStatus(error instanceof Error ? error.message : '无法插入配图。请稍后重试。', true);
