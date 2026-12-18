@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f4fc">
-  <meta name="description" content="用贝塞尔曲线重建图片，查看每个色块的数学公式，并导出 Desmos JSON 或 SVG。">
+  <meta name="description" content="用贝塞尔曲线与多边形公式重建静态图和 WebP / GIF 动图，查看数学公式，并导出 Desmos JSON 或 SVG。">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Dadealbit">
   <meta property="og:url" content="https://dadealbit.xyz/image-to-formula/">
   <meta property="og:title" content="图片转公式 · Dadealbit">
-  <meta property="og:description" content="用贝塞尔曲线重建图片，查看每个色块的数学公式，并导出 Desmos JSON 或 SVG。">
+  <meta property="og:description" content="用贝塞尔曲线与多边形公式重建静态图和 WebP / GIF 动图，查看数学公式，并导出 Desmos JSON 或 SVG。">
   <meta property="og:image" content="https://dadealbit.xyz/assets/editor-writing-preview.png">
   <meta name="twitter:card" content="summary_large_image">
   <title>图片转公式 · Dadealbit</title>
@@ -17,13 +17,14 @@
   <link rel="canonical" href="https://dadealbit.xyz/image-to-formula/">
   <script src="../assets/site-tone.js?v=2"></script>
   <link rel="stylesheet" href="../assets/site.css?v=27">
-  <link rel="stylesheet" href="./style.css?v=3">
+  <link rel="stylesheet" href="./style.css?v=4">
   <script src="./vendor/katex/katex.min.js" defer></script>
   <script src="./vendor/svgpath.js" defer></script>
   <script src="./vector.js?v=3" defer></script>
   <script src="./editor-handoff.js?v=2" defer></script>
   <script src="./trace-cleanup.js?v=2" defer></script>
-  <script src="./app.js?v=8" defer></script>
+  <script src="./animation.js?v=1" defer></script>
+  <script src="./app.js?v=9" defer></script>
 </head>
 <body class="art-page">
   <a class="skip-link" href="#main">跳到工作台</a>
@@ -38,7 +39,7 @@
     <header class="art-header">
       <div>
         <h1>图片转公式</h1>
-        <p>用曲线重建图片，点选色块查看对应的数学公式。</p>
+        <p>用曲线重建静态图与 WebP / GIF 动图，查看数学公式并导出 Desmos 动画。</p>
       </div>
       <div class="art-actions">
         <button class="art-button" id="example" type="button">试用示例</button>
@@ -90,6 +91,24 @@
               </div>
             </section>
           </div>
+          <div class="art-anim-bar" id="anim-bar" hidden>
+            <button class="art-button art-anim-play" id="anim-play" type="button" aria-pressed="false" disabled>▶ 播放</button>
+            <label class="art-anim-scrubber" for="anim-k">
+              <span class="art-anim-var">变量 <code>k</code></span>
+              <input id="anim-k" type="range" min="1" max="12" step="1" value="1" disabled>
+              <output id="anim-k-value" for="anim-k">1 / 12</output>
+            </label>
+            <label class="art-anim-speed" for="anim-speed">
+              <span>速度</span>
+              <select id="anim-speed">
+                <option value="0.5">0.5×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2×</option>
+              </select>
+            </label>
+            <span class="art-meta art-anim-meta" id="anim-meta"></span>
+          </div>
           <div class="art-drop-hint" aria-hidden="true">松开以打开图片</div>
         </section>
 
@@ -116,6 +135,18 @@
             <label for="resolution">描图长边上限 <output id="resolution-setting" for="resolution">768 px</output></label>
             <input id="resolution" type="range" min="128" max="1536" step="32" value="768">
           </div>
+          <div class="art-field" id="anim-frames-field" hidden>
+            <label for="anim-frames">采样帧数 <output id="anim-frames-setting" for="anim-frames">12 帧</output></label>
+            <input id="anim-frames" type="range" min="2" max="36" step="1" value="12">
+          </div>
+          <div class="art-field art-field-select" id="anim-load-field" hidden>
+            <label for="anim-load">单帧精细度</label>
+            <select id="anim-load" class="art-select">
+              <option value="light">省内存</option>
+              <option value="balanced" selected>均衡（推荐）</option>
+              <option value="detail">高细节</option>
+            </select>
+          </div>
           <details class="art-advanced">
             <summary>高级设置</summary>
             <label><input id="reduce-speckles" type="checkbox" checked>过滤小碎片</label>
@@ -133,7 +164,7 @@
             <button class="art-button" id="regions-previous" type="button">上一组</button>
             <button class="art-button" id="regions-next" type="button">下一组</button>
           </div>
-          <label class="art-shape-index" for="shape">跳到色块
+          <label class="art-shape-index" for="shape"><span id="shape-label">跳到色块</span>
             <input id="shape" type="number" min="1" value="1" disabled>
           </label>
         </section>
@@ -147,7 +178,7 @@
         <p class="art-status" id="status" role="status"></p>
         <details class="art-meta">
           <summary>扩展安装方法</summary>
-          <p>Edge 用户可直接前往 <a href="https://microsoftedge.microsoft.com/addons/detail/jcgmcflilmpcgjbnnachbjioadmnmidc" target="_blank" rel="noopener noreferrer">Edge 扩展商店</a>一键安装；Chrome 或手动安装用户请下载<a href="../downloads/Dadealbit-Browser-Extension-v2.1.0.zip" download>离线 ZIP（v2.1.0）</a>并解压，在扩展管理页开启开发者模式加载解压后的文件夹。安装后点击工具栏里的「Dadealbit Markdown编辑器专用拓展」打开方程描图工作台，即可将图片曲线送入 Desmos（同一扩展也支持编辑器一键存知乎草稿）。</p>
+          <p>Edge 用户可直接前往 <a href="https://microsoftedge.microsoft.com/addons/detail/jcgmcflilmpcgjbnnachbjioadmnmidc" target="_blank" rel="noopener noreferrer">Edge 扩展商店</a>一键安装；Chrome 或手动安装用户请下载<a href="../downloads/Dadealbit-Browser-Extension-v2.2.2.zip" download>离线 ZIP（v2.2.2）</a>并解压，在扩展管理页开启开发者模式加载解压后的文件夹。安装后点击工具栏里的「Dadealbit Markdown编辑器专用拓展」打开方程描图工作台，即可将静态图或 WebP / GIF 动图一键送入 Desmos 播放（同一扩展也支持编辑器一键存知乎草稿）。</p>
         </details>
       </div>
       <div class="art-actions" role="group" aria-label="Desmos 与导出">

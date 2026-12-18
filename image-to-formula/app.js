@@ -50,11 +50,33 @@ const roiSelect = byId('roi-select');
 const roiClear = byId('roi-clear');
 const roiBox = byId('roi-box');
 const roiInfo = byId('roi-info');
+const roiControls = document.querySelector('.art-roi-controls');
+const animBar = byId('anim-bar');
+const animPlay = byId('anim-play');
+const animK = byId('anim-k');
+const animKValue = byId('anim-k-value');
+const animSpeed = byId('anim-speed');
+const animMeta = byId('anim-meta');
+const animFramesField = byId('anim-frames-field');
+const animFrames = byId('anim-frames');
+const animFramesSetting = byId('anim-frames-setting');
+const animLoadField = byId('anim-load-field');
+const animLoad = byId('anim-load');
+const defaultFormulaNote = byId('formula-note').textContent;
+
 let roiPreset = new URLSearchParams(location.search).get('roi');
 let roi = null;
 let roiGesture = null;
 let roiSelecting = false;
 let roiModule;
+let animModule;
+let animGraph = null;
+let animCurvesByFrame = [];
+let animPreviewUrls = [];
+let currentFrame = 1;
+let animPlaying = false;
+let animPlayTimer = 0;
+let savedStaticSettings = null;
 
 function parseRoi(value, image) {
   const parts = value?.trim().split(',');
@@ -137,6 +159,60 @@ function getRoiModule() {
     document.head.append(script);
   });
   return roiModule;
+}
+
+function loadScriptOnce(src, ready) {
+  if (ready()) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.onload = () => ready() ? resolve() : reject(new Error(`脚本未就绪：${src}`));
+    script.onerror = () => { script.remove(); reject(new Error(`无法加载脚本：${src}`)); };
+    document.head.append(script);
+  });
+}
+
+function getAnimModule() {
+  if (!animModule) {
+    animModule = Promise.all([
+      loadScriptOnce('./vendor/polygon-clipping.js', () => Boolean(window.polygonClipping)),
+      loadScriptOnce('./trace-anim.js?v=1', () => Boolean(window.EquationTraceAnim))
+    ]).then(() => window.EquationTraceAnim).catch(error => {
+      animModule = null;
+      throw error;
+    });
+  }
+  return animModule;
+}
+
+function stopAnimPlayback() {
+  if (animPlayTimer) {
+    clearTimeout(animPlayTimer);
+    animPlayTimer = 0;
+  }
+  animPlaying = false;
+  if (animPlay) {
+    animPlay.textContent = '▶ 播放';
+    animPlay.setAttribute('aria-pressed', 'false');
+  }
+}
+
+function clearAnimPreviewUrls() {
+  for (const url of animPreviewUrls) if (url) URL.revokeObjectURL(url);
+  animPreviewUrls = [];
+}
+
+function drawSourceCanvas(image, width, height) {
+  const factor = Math.min(1, 1000 / Math.max(width, height));
+  const w = Math.max(1, Math.round(width * factor));
+  const h = Math.max(1, Math.round(height * factor));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(image, 0, 0, w, h);
 }
 
 function exampleImage() {
@@ -283,14 +359,36 @@ function setResultControls(enabled) {
   updateRegionPaging(enabled);
 }
 
+function activeItemCount() {
+  if (result?.animated) return (animCurvesByFrame[currentFrame - 1] ?? []).length;
+  return result?.regions?.length ?? 0;
+}
+
 function updateRegionPaging(enabled) {
-  const count = result?.regions.length ?? 0;
+  const count = activeItemCount();
   byId('region-pages').hidden = count <= rowsPerPage;
   previousRegions.disabled = !enabled || regionPage <= 0;
   nextRegions.disabled = !enabled || (regionPage + 1) * rowsPerPage >= count;
 }
 
 function useSource(image, name, savedSource) {
+  stopAnimPlayback();
+  clearAnimPreviewUrls();
+  animGraph = null;
+  animCurvesByFrame = [];
+  if (savedStaticSettings) {
+    colors.value = savedStaticSettings.colors;
+    resolution.value = savedStaticSettings.resolution;
+    savedStaticSettings = null;
+  }
+  animBar.hidden = true;
+  animFramesField.hidden = true;
+  animLoadField.hidden = true;
+  if (roiControls) roiControls.hidden = false;
+  byId('formula-note').textContent = defaultFormulaNote;
+  const shapeLabel = byId('shape-label');
+  if (shapeLabel) shapeLabel.textContent = '跳到色块';
+
   const width = image.naturalWidth || image.width;
   const height = image.naturalHeight || image.height;
   source = { image, name, width, height, savedSource };
@@ -298,10 +396,7 @@ function useSource(image, name, savedSource) {
   roi=parseRoi(roiPreset,source);roiClear.hidden=!roi;roiBox.hidden=!roi;
   roiInfo.textContent=roi?'正在重描精细框…':'';
   for (const setting of [colors, resolution, reduceSpeckles, outline]) setting.disabled = false;
-  const factor = Math.min(1, 1000 / Math.max(width, height));
-  canvas.width = Math.max(1, Math.round(width * factor));
-  canvas.height = Math.max(1, Math.round(height * factor));
-  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  drawSourceCanvas(image, width, height);
   byId('source-name').textContent = name;
   byId('source-name').title = name;
   byId('source-size').textContent = `${width} × ${height}`;
@@ -311,18 +406,89 @@ function useSource(image, name, savedSource) {
   scheduleTrace();
 }
 
+function useAnimatedSource(info, name) {
+  stopAnimPlayback();
+  clearAnimPreviewUrls();
+  animGraph = null;
+  animCurvesByFrame = [];
+  if (!source?.animated) {
+    savedStaticSettings = { colors: colors.value, resolution: resolution.value };
+    if (colors.valueAsNumber > 24) colors.value = '24';
+    if (resolution.valueAsNumber > 640) resolution.value = '640';
+  }
+  source = {
+    animated: true,
+    name,
+    width: info.width,
+    height: info.height,
+    bytes: info.bytes,
+    type: info.type,
+    rawFrameCount: info.rawFrameCount,
+    maxFrames: info.maxFrames,
+    poster: info.poster,
+    frames: [],
+    totalDurationMs: 0
+  };
+  roi = null;
+  roiGesture = null;
+  setRoiSelecting(false);
+  roiClear.hidden = true;
+  roiBox.hidden = true;
+  roiInfo.textContent = '';
+  if (roiControls) roiControls.hidden = true;
+  const shapeLabel = byId('shape-label');
+  if (shapeLabel) shapeLabel.textContent = '跳到公式组';
+  animBar.hidden = false;
+  animFramesField.hidden = false;
+  animLoadField.hidden = false;
+  animFrames.min = '2';
+  animFrames.max = String(info.maxFrames);
+  animFrames.value = String(info.defaultFrames);
+  animFrames.disabled = info.maxFrames <= 2;
+  animFramesSetting.value = `${info.defaultFrames} 帧`;
+  animK.min = '1';
+  animK.max = String(info.defaultFrames);
+  animK.value = '1';
+  animK.disabled = true;
+  animPlay.disabled = true;
+  animKValue.value = `1 / ${info.defaultFrames}`;
+  animMeta.textContent = `原动图 ${info.rawFrameCount} 帧`;
+
+  for (const setting of [colors, resolution, reduceSpeckles, outline]) setting.disabled = false;
+  drawSourceCanvas(info.poster, info.width, info.height);
+  byId('source-name').textContent = name;
+  byId('source-name').title = name;
+  byId('source-size').textContent = `${info.width} × ${info.height} · ${info.rawFrameCount} 帧`;
+  result = null;
+  showResult(null);
+  setZoom(1);
+  scheduleTrace();
+}
+
 async function loadFile(file) {
   if (!file) return;
   const version = ++loadVersion;
-  const url = URL.createObjectURL(file);
   setStatus('正在打开图片…');
+  try {
+    if (window.EquationAnimation?.probeAnimatedFile) {
+      const animated = await window.EquationAnimation.probeAnimatedFile(file);
+      if (version !== loadVersion) return;
+      if (animated) {
+        useAnimatedSource(animated, file.name);
+        return;
+      }
+    }
+  } catch (error) {
+    console.warn('Animated decode probe skipped:', error);
+  }
+  const url = URL.createObjectURL(file);
   try {
     const image = new Image();
     image.src = url;
     await image.decode();
     if (version === loadVersion) useSource(image, file.name);
   } catch {
-    if (version === loadVersion) setStatus('无法读取图片。请尝试 PNG、JPEG 或 WebP。', true);
+    if (version === loadVersion) setStatus('无法读取图片。请尝试 PNG、JPEG、WebP 或 GIF。', true);
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -331,14 +497,21 @@ async function loadFile(file) {
 function scheduleTrace() {
   byId('color-setting').value = `${colors.value} 色`;
   byId('resolution-setting').value = `${resolution.value} px`;
+  if (source?.animated) animFramesSetting.value = `${animFrames.value} 帧`;
   if (!source) return;
+  stopAnimPlayback();
   clearTimeout(renderTimer);
   activeTrace?.abort();
   activeTrace = new AbortController();
   const { signal } = activeTrace;
   setResultControls(false);
-  setStatus('正在生成公式…');
-  stageMessage.textContent = '正在生成公式…';
+  if (source.animated) {
+    animPlay.disabled = true;
+    animK.disabled = true;
+  }
+  const busyText = source.animated ? '正在准备动画帧…' : '正在生成公式…';
+  setStatus(busyText);
+  stageMessage.textContent = busyText;
   stageMessage.hidden = false;
   resultStage.setAttribute('aria-busy', 'true');
   renderTimer = setTimeout(() => generate(signal), 160);
@@ -429,12 +602,155 @@ async function tracePixels({ data, width, height }, signal, overrides) {
   });
 }
 
+function runAnimWorkerTrace(worker, payload, buffers, signal) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (handler, value) => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener('abort', onAbort);
+      worker.removeEventListener('message', onMessage);
+      worker.removeEventListener('error', onError);
+      handler(value);
+    };
+    const onAbort = () => finish(reject, signal.reason);
+    const onMessage = ({ data: response }) => {
+      if (response.error) finish(reject, new Error(response.error));
+      else finish(resolve, response);
+    };
+    const onError = (event) => finish(reject, new Error(event.message || '无法启动动画描图线程'));
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener('abort', onAbort, { once: true });
+    worker.addEventListener('message', onMessage);
+    worker.addEventListener('error', onError);
+    worker.postMessage(payload, buffers);
+  });
+}
+
+async function traceAnimatedFramesParallel(framePayloads, sharedPalette, signal, animMod, onProgress) {
+  const maxColors = colors.valueAsNumber;
+  const total = framePayloads.length;
+  const results = new Array(total);
+  let completed = 0;
+
+  if (location.protocol === 'file:' || total <= 1) {
+    const vtracer = await loadVTracerFallback();
+    for (let i = 0; i < total; i++) {
+      if (signal.aborted) throw signal.reason;
+      const { data, width, height } = framePayloads[i];
+      const pixels = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+      results[i] = animMod.traceAnimatedFrame(pixels, width, height, maxColors, sharedPalette, vtracer.convertPixels);
+      onProgress(++completed, total);
+    }
+    return results;
+  }
+
+  const poolSize = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2, total));
+  const workers = Array.from({ length: poolSize }, () => new Worker('anim-worker.js?v=1'));
+  const terminateAll = () => {
+    for (const worker of workers) worker.terminate();
+  };
+  const onAbort = () => terminateAll();
+  signal.addEventListener('abort', onAbort, { once: true });
+
+  let nextIndex = 0;
+  try {
+    await Promise.all(workers.map(async worker => {
+      while (nextIndex < total) {
+        if (signal.aborted) throw signal.reason;
+        const i = nextIndex++;
+        const { data, width, height } = framePayloads[i];
+        const pixels = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+        const traced = await runAnimWorkerTrace(
+          worker,
+          { pixels, width, height, maxColors, sharedPalette },
+          [pixels.buffer],
+          signal
+        );
+        if (signal.aborted) throw signal.reason;
+        results[i] = traced;
+        onProgress(++completed, total);
+      }
+    }));
+    return results;
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+    terminateAll();
+  }
+}
+
 async function generate(signal) {
   try {
     const factor = Math.min(1, resolution.valueAsNumber / Math.max(source.width, source.height));
     scratch.width = Math.max(1, Math.round(source.width * factor));
     scratch.height = Math.max(1, Math.round(source.height * factor));
     sampler.imageSmoothingQuality = 'high';
+
+    if (source.animated) {
+      const targetFrames = Math.max(2, Math.min(source.maxFrames, animFrames.valueAsNumber || source.maxFrames));
+      setStatus('正在加载动图引擎并解码帧…');
+      stageMessage.textContent = '正在解码动画帧…';
+      const [animMod, extracted] = await Promise.all([
+        getAnimModule(),
+        window.EquationAnimation.extractFrames(source.bytes, source.type, source.rawFrameCount, targetFrames, signal)
+      ]);
+      if (signal.aborted) return;
+      source.frames = extracted.frames;
+      source.totalDurationMs = extracted.totalDurationMs;
+
+      const framePayloads = extracted.frames.map(frame => {
+        sampler.clearRect(0, 0, scratch.width, scratch.height);
+        sampler.drawImage(frame.canvas, 0, 0, scratch.width, scratch.height);
+        return sampler.getImageData(0, 0, scratch.width, scratch.height);
+      });
+
+      setStatus('正在统一全局调色板…');
+      stageMessage.textContent = '正在统一全局调色板…';
+      const keyframeCount = Math.min(4, framePayloads.length);
+      const smoothedKeyframes = [];
+      for (let k = 0; k < keyframeCount; k++) {
+        const idx = Math.floor((k * framePayloads.length) / keyframeCount);
+        const { data, width, height } = framePayloads[idx];
+        smoothedKeyframes.push(animMod.edgeSmooth(data, width, height));
+      }
+      const sharedPalette = animMod.buildPalette(smoothedKeyframes, colors.valueAsNumber, 600000)
+        .map(({ rgb, fixed }) => ({ rgb, fixed }));
+      if (signal.aborted) return;
+
+      const progressText = (done, total) => `正在描图：已完成 ${done} / ${total} 帧…`;
+      setStatus(progressText(0, framePayloads.length));
+      stageMessage.textContent = progressText(0, framePayloads.length);
+      const tracedRaw = await traceAnimatedFramesParallel(framePayloads, sharedPalette, signal, animMod, (done, total) => {
+        if (!signal.aborted) {
+          const msg = progressText(done, total);
+          setStatus(msg);
+          stageMessage.textContent = msg;
+        }
+      });
+      if (signal.aborted) return;
+
+      const tracedFrames = tracedRaw.map((traced, i) => {
+        const parsed = EquationVector.fromSvg(traced.svg, framePayloads[i].width, framePayloads[i].height, Infinity);
+        const refined = animMod.refineAnimatedFrame(parsed, traced.pixels, reduceSpeckles.checked, traced.highlights);
+        refined.displayDurationMs = extracted.frames[i].displayDurationMs;
+        return refined;
+      });
+      result = {
+        animated: true,
+        width: tracedFrames[0].width,
+        height: tracedFrames[0].height,
+        frames: tracedFrames,
+        totalDurationMs: extracted.totalDurationMs,
+        rawFrameCount: extracted.rawFrameCount
+      };
+      showAnimatedResult(result, 1);
+      return;
+    }
+
+    sampler.clearRect(0, 0, scratch.width, scratch.height);
     sampler.drawImage(source.image, 0, 0, scratch.width, scratch.height);
     const pixels = sampler.getImageData(0, 0, scratch.width, scratch.height);
     const svg = await tracePixels(pixels, signal);
@@ -475,6 +791,182 @@ async function generate(signal) {
   } finally {
     if (!signal.aborted) resultStage.removeAttribute('aria-busy');
   }
+}
+
+function syncAnimPeriod() {
+  if (!result?.animated || !animGraph?.controlExpressions?.length) return;
+  const speed = Number(animSpeed.value) || 1;
+  const period = Math.max(400, Math.min(30000, Math.round((result.totalDurationMs || result.frames.length * 100) / speed)));
+  animGraph.controlExpressions[0].slider.animationPeriod = period;
+  if (animGraph.animation) animGraph.animation.animationPeriod = period;
+}
+
+function scheduleNextAnimTick() {
+  if (!animPlaying || !result?.animated) return;
+  const frame = result.frames[currentFrame - 1];
+  const speed = Number(animSpeed.value) || 1;
+  const delay = Math.max(30, Math.round((frame?.displayDurationMs || 100) / speed));
+  animPlayTimer = setTimeout(() => {
+    if (!animPlaying || !result?.animated) return;
+    const next = (currentFrame % result.frames.length) + 1;
+    showAnimatedFrame(next, false);
+    scheduleNextAnimTick();
+  }, delay);
+}
+
+function startAnimPlayback() {
+  if (!result?.animated || !animGraph || animPlaying) return;
+  animPlaying = true;
+  animPlay.textContent = '⏸ 暂停';
+  animPlay.setAttribute('aria-pressed', 'true');
+  scheduleNextAnimTick();
+}
+
+function makeAnimBatchButton(expression, index) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'art-region';
+  button.dataset.regionButton = index;
+  const swatch = document.createElement('span');
+  swatch.className = 'art-swatch';
+  swatch.setAttribute('aria-hidden', 'true');
+  swatch.style.setProperty('--swatch', expression.color || 'transparent');
+  const countMatch = /1\.\.\.(\d+)/.exec(expression.latex || '');
+  const meta = document.createElement('span');
+  meta.className = 'art-meta';
+  meta.textContent = countMatch ? `${number.format(Number(countMatch[1]))} 块` : (expression.fill ? '填充' : '描边');
+  button.append(swatch, `公式组 ${number.format(index)}`, meta);
+  button.addEventListener('click', () => showAnimatedFormula(index));
+  return button;
+}
+
+function showAnimatedFormula(index) {
+  const curves = animCurvesByFrame[currentFrame - 1] ?? [];
+  currentShape = Math.max(1, Math.min(Math.round(index) || 1, curves.length));
+  shape.value = currentShape;
+  const page = Math.floor((currentShape - 1) / rowsPerPage);
+  if (regionPage !== page) {
+    regionPage = page;
+    const first = page * rowsPerPage;
+    const slice = curves.slice(first, first + rowsPerPage);
+    regionList.replaceChildren(...slice.map((expr, offset) => makeAnimBatchButton(expr, first + offset + 1)));
+  }
+  for (const button of regionList.children) {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.regionButton) === currentShape));
+  }
+  updateRegionPaging(!shape.disabled);
+
+  const expression = curves[currentShape - 1];
+  const note = byId('formula-note');
+  note.hidden = !expression;
+  note.textContent = '动图模式采用多边形批处理公式与变量 k 滑块。导出 Desmos JSON 包含全部帧、k 滑块与顶点列表，可直接配合浏览器扩展一键载入播放。';
+  byId('formula-heading').textContent = expression
+    ? `第 ${currentFrame} 帧 · 公式组 ${number.format(currentShape)}`
+    : '动画公式';
+  if (expression) {
+    try {
+      katex.render(expression.latex, formulaField, { output: 'mathml' });
+    } catch {
+      formulaField.textContent = expression.latex;
+    }
+  } else {
+    formulaField.textContent = '当前帧没有可显示的动画公式';
+  }
+  formulaField.tabIndex = expression ? 0 : -1;
+  formulaField.scrollLeft = 0;
+  byId('expression-color').style.setProperty('--swatch', expression?.color ?? 'transparent');
+}
+
+function showAnimatedFrame(frameNumber, updateDetails = true) {
+  if (!result?.animated || !animGraph) return;
+  const totalFrames = result.frames.length;
+  currentFrame = Math.max(1, Math.min(Math.round(frameNumber) || 1, totalFrames));
+  animK.value = String(currentFrame);
+  animKValue.value = `${currentFrame} / ${totalFrames}`;
+
+  const sourceFrame = source?.frames?.[currentFrame - 1];
+  if (sourceFrame?.canvas) drawSourceCanvas(sourceFrame.canvas, source.width, source.height);
+
+  const url = animPreviewUrls[currentFrame - 1];
+  preview.hidden = !url;
+  stageMessage.hidden = Boolean(url);
+  if (url) {
+    let img = preview.querySelector('img.art-anim-frame');
+    if (!img) {
+      preview.replaceChildren();
+      img = document.createElement('img');
+      img.className = 'art-anim-frame';
+      img.alt = '由多边形公式重建的动画帧';
+      preview.append(img);
+    }
+    img.src = url;
+    img.dataset.frame = String(currentFrame);
+  } else {
+    preview.replaceChildren();
+    stageMessage.textContent = `第 ${currentFrame} 帧没有可描绘的轮廓`;
+  }
+
+  if (updateDetails) {
+    const curves = animCurvesByFrame[currentFrame - 1] ?? [];
+    const stat = animGraph.animation?.frameStats?.[currentFrame - 1];
+    byId('shape-total').textContent = stat
+      ? `第 ${currentFrame} 帧 · ${number.format(stat.curveCount)} 块 / ${curves.length} 组`
+      : `第 ${currentFrame} 帧 · ${curves.length} 组公式`;
+    shape.max = Math.max(1, curves.length);
+    regionPage = -1;
+    showAnimatedFormula(1);
+    setResultControls(Boolean(curves.length));
+  }
+}
+
+function showAnimatedResult(animResult, startFrame = 1) {
+  stopAnimPlayback();
+  clearAnimPreviewUrls();
+  const animMod = window.EquationTraceAnim;
+  const totalFrames = animResult.frames.length;
+  const speed = Number(animSpeed.value) || 1;
+  const hasAny = animResult.frames.some(frame => frame.regions.length > 0);
+  animGraph = hasAny && animMod
+    ? animMod.desmosAnimatedGraph(animResult.frames, {
+      outline: outline.checked,
+      load: animLoad.value,
+      frameVar: 'k',
+      totalDurationMs: animResult.totalDurationMs,
+      speed
+    })
+    : null;
+
+  animCurvesByFrame = Array.from({ length: totalFrames }, (_, i) => {
+    const folder = `equation_art_frame_${i + 1}`;
+    return animGraph?.expressions.filter(expr => expr.folderId === folder && (expr.fill || expr.lines)) ?? [];
+  });
+  animPreviewUrls = animResult.frames.map((frame, i) => {
+    const items = animGraph?.framePreviews?.[i];
+    if (!items?.length) return null;
+    const svg = animMod.renderFrameSvg(frame, animGraph, i);
+    return URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  });
+
+  const totalCurves = animGraph?.stats.curveCount ?? 0;
+  const totalBatches = animGraph?.stats.batchCount ?? 0;
+  const avgShapes = totalFrames ? Math.round(totalCurves / totalFrames) : 0;
+  const loopSec = ((animResult.totalDurationMs || totalFrames * 100) / 1000).toFixed(1);
+
+  byId('result-size').textContent = animResult.width ? `${animResult.width} × ${animResult.height} · ${totalFrames} 帧` : '—';
+  animK.min = '1';
+  animK.max = String(totalFrames);
+  animK.disabled = !totalCurves;
+  animPlay.disabled = !totalCurves;
+  animMeta.textContent = totalCurves
+    ? `原动图 ${animResult.rawFrameCount} 帧 · 约 ${loopSec}s · 均 ${number.format(avgShapes)} 块/帧 · ${number.format(totalBatches)} 条公式`
+    : `原动图 ${animResult.rawFrameCount} 帧`;
+
+  showAnimatedFrame(startFrame, true);
+  setResultControls(Boolean(totalCurves));
+  setStatus(totalCurves
+    ? `已生成 ${totalFrames} 帧动画（拖动变量 k 或点击播放预览）`
+    : '动画没有可描绘的不透明区域。');
+  layoutPreviews();
 }
 
 function showResult(drawing, index = 1) {
@@ -566,12 +1058,12 @@ function showFormula(index) {
   byId('expression-color').style.setProperty('--swatch', region?.color ?? 'transparent');
 }
 
-function download(content, extension, type) {
+function download(content, extension, type, suffix = '') {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement('a');
   const stem = source.name.replace(/\.[^.]+$/, '');
   link.href = url;
-  link.download = `${stem}-图片转公式.${extension}`;
+  link.download = suffix ? `${stem}-${suffix}-图片转公式.${extension}` : `${stem}-图片转公式.${extension}`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -606,17 +1098,46 @@ function loadExample() {
 byId('example').addEventListener('click', loadExample);
 colors.addEventListener('input', scheduleTrace);
 resolution.addEventListener('input', scheduleTrace);
+animFrames.addEventListener('input', scheduleTrace);
 reduceSpeckles.addEventListener('change', scheduleTrace);
+animLoad.addEventListener('change', () => {
+  if (result?.animated && !resultStage.hasAttribute('aria-busy')) showAnimatedResult(result, currentFrame);
+});
 outline.addEventListener('change', () => {
-  if (result && !resultStage.hasAttribute('aria-busy')) showResult(result, currentShape);
+  if (!result || resultStage.hasAttribute('aria-busy')) return;
+  if (result.animated) showAnimatedResult(result, currentFrame);
+  else showResult(result, currentShape);
+});
+animPlay.addEventListener('click', () => {
+  if (animPlaying) {
+    stopAnimPlayback();
+    showAnimatedFrame(currentFrame, true);
+  } else {
+    startAnimPlayback();
+  }
+});
+animK.addEventListener('input', () => {
+  stopAnimPlayback();
+  showAnimatedFrame(animK.valueAsNumber, true);
+});
+animSpeed.addEventListener('change', syncAnimPeriod);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && animPlaying) {
+    stopAnimPlayback();
+    showAnimatedFrame(currentFrame, true);
+  }
 });
 shape.addEventListener('change', () => {
   if (shape.disabled) return;
-  showFormula(Number.isFinite(shape.valueAsNumber) ? shape.valueAsNumber : currentShape);
+  const next = Number.isFinite(shape.valueAsNumber) ? shape.valueAsNumber : currentShape;
+  if (result?.animated) showAnimatedFormula(next);
+  else showFormula(next);
 });
 for (const [button, offset] of [[previousRegions, -1], [nextRegions, 1]]) {
   button.addEventListener('click', () => {
-    showFormula((regionPage + offset) * rowsPerPage + 1);
+    const next = (regionPage + offset) * rowsPerPage + 1;
+    if (result?.animated) showAnimatedFormula(next);
+    else showFormula(next);
     if (button.disabled) regionList.querySelector('[aria-pressed="true"]')?.focus();
   });
 }
@@ -651,8 +1172,19 @@ function copyWithSelection(latex) {
 }
 
 copyButton.addEventListener('click', async () => {
-  const [expression] = EquationVector.regionExpressions(result.regions[currentShape - 1], result.height, currentShape - 1);
-  const { latex } = expression;
+  let latex;
+  let note;
+  if (result?.animated) {
+    const curves = animCurvesByFrame[currentFrame - 1] ?? [];
+    const expression = curves[Math.max(0, Math.min(currentShape - 1, curves.length - 1))];
+    if (!expression) return;
+    latex = expression.latex;
+    note = '已复制本组动画公式。绘制前请先载入 Desmos JSON 中的共享函数、顶点列表和 k 滑块。';
+  } else {
+    const [expression] = EquationVector.regionExpressions(result.regions[currentShape - 1], result.height, currentShape - 1);
+    latex = expression.latex;
+    note = '已复制。绘制本块公式需要先载入 JSON 中的 3 条共享函数。';
+  }
   try {
     await navigator.clipboard.writeText(latex);
   } catch {
@@ -661,33 +1193,50 @@ copyButton.addEventListener('click', async () => {
       return;
     }
   }
-  setStatus('已复制。绘制本块公式需要先载入 JSON 中的 3 条共享函数。');
+  setStatus(note);
 });
 exportJson.addEventListener('click', () => {
+  if (result?.animated) {
+    if (!animGraph) return;
+    download(JSON.stringify(animGraph, null, 2), 'json', 'application/json', '动画');
+    return;
+  }
   const graph = EquationVector.desmosGraph(result, outline.checked);
   download(JSON.stringify(graph, null, 2), 'json', 'application/json');
 });
-exportSvg.addEventListener('click', () => download(EquationVector.toSvg(result, outline.checked), 'svg', 'image/svg+xml'));
+exportSvg.addEventListener('click', () => {
+  if (result?.animated) {
+    const frame = result.frames[currentFrame - 1];
+    if (frame) download(EquationVector.toSvg(frame, outline.checked), 'svg', 'image/svg+xml', `第${currentFrame}帧`);
+    return;
+  }
+  download(EquationVector.toSvg(result, outline.checked), 'svg', 'image/svg+xml');
+});
 
 if (artworkEmbedded) insertArtwork.textContent = artworkEditing ? '更新稿件配图' : '插入当前稿件';
 insertArtwork.addEventListener('click', async () => {
   if (!artworkReady || sendingArtwork) return;
-  const drawing = result;
+  const drawing = result?.animated ? result.frames[currentFrame - 1] : result;
+  if (!drawing) return;
+  const isAnimated = Boolean(result?.animated);
+  const frameIndex = currentFrame;
   const original = source;
   const settings = {
     version: 1, name: source.name.slice(0, 120), colors: colors.valueAsNumber,
     resolution: resolution.valueAsNumber, speckles: reduceSpeckles.checked, outline: outline.checked,
   };
   const stem = source.name.replace(/\.[^.]+$/, '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 100);
-  const alt = stem ? stem + '（图片转公式）' : '图片转公式配图';
+  const alt = isAnimated
+    ? (stem ? `${stem}（第 ${frameIndex} 帧 · 图片转公式）` : `第 ${frameIndex} 帧（图片转公式）`)
+    : (stem ? stem + '（图片转公式）' : '图片转公式配图');
   sendingArtwork = true;
   insertArtwork.disabled = true;
   setStatus('正在准备配图…');
   try {
     await sendArtworkToEditor(() => makeArtworkPng(drawing, settings.outline), alt,
-      // The current editor schema does not persist ROI metadata. Send the
+      // The current editor schema does not persist ROI or animated metadata. Send the
       // exact composed PNG rather than saving a project that reopens without it.
-      () => drawing.roiCount ? undefined : ({ ...settings, source: captureArtworkSource(original) }));
+      () => (isAnimated || drawing.roiCount) ? undefined : ({ ...settings, source: captureArtworkSource(original) }));
     if (!artworkEmbedded) setStatus('配图已送到编辑器，请在那里确认插入。');
   } catch (error) {
     setStatus(error instanceof Error ? error.message : '无法插入配图。请稍后重试。', true);

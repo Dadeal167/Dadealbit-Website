@@ -1,0 +1,1 @@
+.zh-modal.zh-artwork-preview:not([open]){display:none}.zh-artwork-preview::backdrop{background:#0006}.zh-artwork-preview img{display:block;width:auto;max-width:100%;max-height:min(50dvh,26rem);margin:.75rem auto;object-fit:contain}
