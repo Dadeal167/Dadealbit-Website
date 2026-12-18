@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fdfbff">
-  <meta name="description" content="在 Dadealbit Markdown 编辑器里写数学题解、公式笔记和讲义，直接预览排版，导出 Markdown、Word 或 PDF。">
+  <meta name="description" content="专为理工科笔记、实验报告与知乎/公众号长文打造的 Markdown 公式编辑器：免安装打开即写，导出 Word、PDF、知乎与公众号不乱码，内置坐标绘图与图片/动图转 Desmos 方程。">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Dadealbit">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:url" content="https://dadealbit.xyz/">
   <meta property="og:title" content="Dadealbit Markdown 编辑器">
-  <meta property="og:description" content="写公式、整理笔记、排出讲义。打开浏览器即可开始。">
+  <meta property="og:description" content="Word 敲公式太慢，LaTeX 门槛太高，粘去知乎公众号容易乱码？打开浏览器直接写公式，多平台导出不炸版。">
   <meta property="og:image" content="https://dadealbit.xyz/assets/editor-writing-preview.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Dadealbit Markdown 编辑器">
-  <meta name="twitter:description" content="写公式、整理笔记、排出讲义。打开浏览器即可开始。">
+  <meta name="twitter:description" content="Word 敲公式太慢，LaTeX 门槛太高，粘去知乎公众号容易乱码？打开浏览器直接写公式，多平台导出不炸版。">
   <meta name="twitter:image" content="https://dadealbit.xyz/assets/editor-writing-preview.png">
   <link rel="icon" href="./assets/mark.webp" type="image/webp" sizes="100x100">
   <link rel="canonical" href="https://dadealbit.xyz/">
@@ -27,7 +27,7 @@
     "applicationCategory": "ProductivityApplication",
     "operatingSystem": "Web, Windows, macOS, Linux",
     "inLanguage": "zh-CN",
-    "description": "面向数学写作和教学的本地与在线 Markdown 编辑器，支持所见即所得公式排版、坐标绘图与 Word/PDF/知乎导出。",
+    "description": "面向理工科学生、数理技术创作者与 Desmos 玩家的本地与在线 Markdown 公式编辑器，支持所见即所得公式排版、自动单位计算、Word/PDF/知乎/公众号无损导出，以及交互坐标绘图与图片/动图转方程。",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" }
   }
   </script>
@@ -91,8 +91,8 @@
     <section class="hero" aria-labelledby="hero-title" data-peel-room>
       <div class="shell hero-content">
         <div class="hero-copy">
-          <h1 class="heading-1" id="hero-title">写的时候像 Word，<br><span>存下来像 Markdown。</span></h1>
-          <p class="intro body-3">用符号面板或 LaTeX 写公式，把推导和图表整理成笔记，再导出 Word 或 PDF。</p>
+          <h1 class="heading-1" id="hero-title">写公式不卡壳，<br><span>换平台不炸版。</span></h1>
+          <p class="intro body-3">Word 敲公式太慢、LaTeX 环境太重、贴去知乎或公众号公式就乱码？打开浏览器直接写数理笔记、实验报告和长文推导，导出 Word、PDF、知乎与公众号都保持原样。</p>
           <div class="hero-actions">
             <span class="peel-editor-action">
               <a href="./editor/index.html" data-open-editor data-editor-peel><span>打开在线编辑器</span></a>
@@ -107,7 +107,7 @@
             </div>
           </div>
           <div class="hero-details caption-2">
-            <span>无需安装 · 草稿保存在当前浏览器</span>
+            <span>免安装 · 离线可用 · 草稿存在本机，按需开云同步</span>
           </div>
           <section class="writing-stats" data-writing-stats aria-labelledby="writing-stats-title" hidden>
             <h2 class="writing-visually-hidden" id="writing-stats-title">写作字数</h2>
@@ -164,7 +164,7 @@
               <button type="button" id="preview-tab-writing" role="tab" aria-selected="true" aria-controls="preview-writing">公式写作</button>
               <button type="button" id="preview-tab-quadratic" role="tab" aria-selected="false" aria-controls="preview-quadratic" tabindex="-1">函数图</button>
               <button type="button" id="preview-tab-workspace" role="tab" aria-selected="false" aria-controls="preview-workspace" tabindex="-1">本地工作区</button>
-              <button type="button" id="preview-tab-export" role="tab" aria-selected="false" aria-controls="preview-export" tabindex="-1">导出检查</button>
+              <button type="button" id="preview-tab-export" role="tab" aria-selected="false" aria-controls="preview-export" tabindex="-1">高清长图</button>
             </div>
             <div class="preview-stage">
               <div class="preview-panel" id="preview-writing" role="tabpanel" aria-labelledby="preview-tab-writing" data-preview-active>
@@ -204,13 +204,13 @@
               <div class="preview-panel" id="preview-workspace" role="tabpanel" aria-labelledby="preview-tab-workspace" hidden>
                 <a class="preview-media" href="./assets/editor-preview.png" target="_blank" rel="noopener"
                   aria-label="查看本地工作区原图，在新标签页打开">
-                  <img src="./assets/editor-preview.webp" alt="本地工作区按等价公式找到两份讲义" width="1500" height="950" decoding="async" loading="lazy">
+                  <img src="./assets/editor-preview.webp" alt="本地工作区按等价公式找到两篇笔记" width="1500" height="950" decoding="async" loading="lazy">
                 </a>
               </div>
               <div class="preview-panel" id="preview-export" role="tabpanel" aria-labelledby="preview-tab-export" hidden>
-                <a class="preview-media" href="./assets/export-preflight.png" target="_blank" rel="noopener"
-                  aria-label="查看导出检查原图，在新标签页打开">
-                  <img src="./assets/export-preflight.webp" alt="导出检查报告提示公式引用失效并提供定位操作" width="990" height="411" decoding="async" loading="lazy">
+                <a class="preview-media" href="./assets/export-card-preview.png" target="_blank" rel="noopener"
+                  aria-label="查看导出高清长图与知识卡片原图，在新标签页打开">
+                  <img src="./assets/export-card-preview.webp" alt="导出高清图片与知识卡片弹窗，展示矢量公式、四季配色与实时卡片预览" width="1566" height="1067" decoding="async" loading="lazy">
                 </a>
               </div>
             </div>
@@ -221,143 +221,139 @@
 
     <section class="shell overview" id="features" aria-labelledby="features-title" data-reveal>
       <div>
-        <h2 class="heading-2" id="features-title">从题解到讲义</h2>
-        <p class="body-3">从草稿里的一行算式，到可以发给同学的一份讲义。先把思路写下来，等内容理顺了，再补上图表、编号和排版。</p>
+        <h2 class="heading-2" id="features-title">专治数理写作的四个老大难</h2>
+        <p class="body-3">不管你是赶实验报告和课程作业的理工科学生、写长推导的知乎 / 公众号作者，还是折腾函数图像的 Desmos 玩家，这里直接解决输入慢、找稿难、导出乱和画图繁。</p>
       </div>
       <nav class="section-links" aria-label="功能详情" data-glass-lens="hover" data-glass-controls>
         <a class="title-4" href="#math">
-          <img class="ui-icon" src="./assets/icons/sigma.svg" width="20" height="20" alt="">公式写作
+          <img class="ui-icon" src="./assets/icons/sigma.svg" width="20" height="20" alt="">痛点 1 · 公式输入
         </a>
         <a class="title-4" href="#workspace">
-          <img class="ui-icon" src="./assets/icons/folder-open.svg" width="20" height="20" alt="">本地工作区
+          <img class="ui-icon" src="./assets/icons/folder-open.svg" width="20" height="20" alt="">痛点 2 · 找稿整理
         </a>
         <a class="title-4" href="#teaching">
-          <img class="ui-icon" src="./assets/icons/book-open.svg" width="20" height="20" alt="">图表与效率
+          <img class="ui-icon" src="./assets/icons/book-open.svg" width="20" height="20" alt="">效率与 Desmos
         </a>
         <a class="title-4" href="#publication">
-          <img class="ui-icon" src="./assets/icons/file-text.svg" width="20" height="20" alt="">出版与知乎
+          <img class="ui-icon" src="./assets/icons/file-text.svg" width="20" height="20" alt="">Word 与知乎导出
         </a>
         <a class="title-4" href="#quickstart">
-          <img class="ui-icon" src="./assets/icons/book-open.svg" width="20" height="20" alt="">快速上手
+          <img class="ui-icon" src="./assets/icons/book-open.svg" width="20" height="20" alt="">30 秒上手
         </a>
       </nav>
     </section>
 
     <section class="shell detail-section" id="math" aria-labelledby="math-title" data-reveal>
       <div class="detail-copy">
-        <h2 class="heading-3" id="math-title">边写推导，边看公式排版</h2>
-        <p class="body-3">解释一道题时，短式子可以跟着句子走，长推导另起一行。分数、根式或矩阵可以从符号面板选，也可以用熟悉的 LaTeX 写法。</p>
+        <h2 class="heading-3" id="math-title">不会背 LaTeX，也能流畅写推导</h2>
+        <p class="body-3">在 Word 里一层层点公式框太折磨，配一整套本地 TeX 环境又太重。在这里，点符号、敲 LaTeX 或直接打中文，所见即所得实时排好。</p>
         <dl class="detail-list">
           <div>
-            <dt class="title-3">写到一半也能改排版</dt>
-            <dd class="body-3">点开已有公式，就能在行内和行间切换。导入旧讲义时，编辑器也会尝试修复常见的公式写法。</dd>
+            <dt class="title-3">说中文出 LaTeX，写完顺手查低级笔误</dt>
+            <dd class="body-3">记不住积分或求和语法？在公式框输入「从 0 到 1 对 x 平方积分」即可直接生成。长推导里不小心把 <span class="inline-math" data-latex="(x+1)^2">(x+1)²</span> 展开成 <span class="inline-math" data-latex="x^2+x+1">x²+x+1</span> 时，编辑器会自动标出核对提示。</dd>
           </div>
           <div>
-            <dt class="title-3">用中文输入公式，写完检查推导</dt>
-            <dd class="body-3">在公式弹窗输入「从 0 到 1 对 x 平方积分」，就能预览并插入 LaTeX。多项式展开出错时，例如把 <span class="inline-math" data-latex="(x+1)^2">(x+1)²</span> 写成 <span class="inline-math" data-latex="x^2+x+1">x²+x+1</span>，相应的推导会标出核对提示。</dd>
+            <dt class="title-3">单击就地改，导入旧稿自动修坏公式</dt>
+            <dd class="body-3">点一下正文里的公式就能就地微调或切换行内 / 行间，不必反复弹窗打断思路；从别处导入的老 Markdown 里常见的公式语法报错，也会尝试一键修复。</dd>
           </div>
           <div>
-            <dt class="title-3">把推导接到后面的章节</dt>
-            <dd class="body-3">给公式、图片和表格编号后，可以在正文引用。长讲义也能使用 LaTeX 宏、脚注和参考文献。「知识依赖」会列出引用的定义和定理，方便核对引用顺序和循环。</dd>
+            <dt class="title-3">长报告与技术长文不怕编号乱套</dt>
+            <dd class="body-3">公式、图片和表格支持自动编号与交叉引用，支持 LaTeX 宏、脚注和 BibTeX 参考文献；「知识依赖」能查出定理引用的前后顺序错误或循环引用。</dd>
           </div>
         </dl>
       </div>
       <figure class="detail-media" data-edge-glow>
         <img src="./assets/editor-formula.webp" alt="公式编辑器左侧输入 LaTeX，右侧显示求和公式的排版预览" width="1560" height="1080" loading="lazy" decoding="async">
-        <figcaption class="caption-2">公式输入、符号面板与实时预览</figcaption>
+        <figcaption class="caption-2">符号面板、中文转写与 LaTeX 实时预览</figcaption>
       </figure>
     </section>
 
     <section class="detail-band blue-band" id="workspace" aria-labelledby="workspace-title">
       <div class="shell detail-section detail-reverse" data-reveal>
         <div class="detail-copy">
-          <h2 class="heading-3" id="workspace-title">记得算式，就能找回那篇笔记</h2>
-          <p class="body-3">想起以前写过一个解法，只记得其中一条算式？在本地工作区打开笔记文件夹，输入公式或正文里的词，就能找到对应的文档和位置。</p>
+          <h2 class="heading-3" id="workspace-title">笔记攒多了，只记得一条式子也能找回来</h2>
+          <p class="body-3">考前或写文时想起以前推过一道题，却忘了文件名？普通文本搜索对数学变形束手无策，本地工作区能直接按数学等价式跨文件反查。</p>
           <dl class="detail-list">
             <div>
-              <dt class="title-3">用等价式找题解</dt>
-              <dd class="body-3">搜 <span class="inline-math" data-latex="x^2-4x+3">x²−4x+3</span>，也能定位到写成 <span class="inline-math" data-latex="(x-1)(x-3)">(x−1)(x−3)</span> 的那篇讲义。工作区会一起匹配多项式的展开形式与因式分解形式。</dd>
+              <dt class="title-3">搜展开式，也能命中因式分解</dt>
+              <dd class="body-3">打开电脑上的笔记目录，搜索 <span class="inline-math" data-latex="x^2-4x+3">x²−4x+3</span>，即使原文写成 <span class="inline-math" data-latex="(x-1)(x-3)">(x−1)(x−3)</span> 也能精准定位到对应段落，不再靠肉眼翻文件夹。</dd>
             </div>
             <div>
-              <dt class="title-3">翻章节，或回到上一稿</dt>
-              <dd class="body-3">左侧导航栏整合文档库、彩色文件夹、大纲与本地目录；多标签支持拖动排序，改过一轮也能打开版本记录查看差异或恢复。</dd>
+              <dt class="title-3">文件夹云端同步，多标签像浏览器一样顺手</dt>
+              <dd class="body-3">左侧导航栏整合文档库、六色文件夹、大纲与本地目录，开启云同步时文件夹归类自动跟着换设备走；顶部标签支持拖排与中键关闭，改坏了随时回看版本历史。</dd>
             </div>
             <div>
-              <dt class="title-3">让配图跟着原稿走</dt>
-              <dd class="body-3">导入笔记时可以一起读取素材文件夹，图片路径断了也可以重新匹配。分享时打包为 ZIP，图片和 GIF 会随原稿带走。</dd>
-            </div>
-            <div>
-              <dt class="title-3">把试算留在草稿纸上</dt>
-              <dd class="body-3">从「更多 → 视图与工具」打开侧边草稿纸，用鼠标或触屏写下试算。手绘内容随当前浏览器里的草稿保存，正文可单独导出。</dd>
+              <dt class="title-3">搬家不断图，草稿纸随手演算</dt>
+              <dd class="body-3">导入笔记时可连同 assets 素材目录一起修复断链，导出 ZIP 把图片和 GIF 整体打包；临时打草稿可从「更多 → 阅读与视图」拉开侧边草稿纸，不弄脏正文。</dd>
             </div>
           </dl>
         </div>
         <figure class="detail-media" data-edge-glow>
-          <img src="./assets/editor-preview.webp" alt="本地工作区用公式 x^2-4x+3 找到了两篇 Markdown 讲义" width="1500" height="950" loading="lazy" decoding="async">
-          <figcaption class="caption-2">在多篇讲义里搜索同一个公式</figcaption>
+          <img src="./assets/editor-preview.webp" alt="本地工作区用公式 x^2-4x+3 找到了两篇 Markdown 笔记" width="1500" height="950" loading="lazy" decoding="async">
+          <figcaption class="caption-2">在本地多篇笔记里按等价公式精准检索</figcaption>
         </figure>
       </div>
     </section>
 
     <section class="shell teaching" id="teaching" aria-labelledby="teaching-title" data-reveal>
-      <h2 class="heading-3" id="teaching-title">交互图表、写作流与创意工具</h2>
+      <h2 class="heading-3" id="teaching-title">从实验报告到 Desmos 动图，顺手解决高频麻烦</h2>
       <dl class="teaching-features">
         <div data-edge-glow>
-          <dt class="title-3">拖动参数看图像变化</dt>
-          <dd class="body-3">从「插入 → 交互函数图」把坐标图放进正文。拖动二次函数的参数滑块，可以实时观察开口、顶点和截距怎么变，导出独立 HTML 后仍可交互。</dd>
+          <dt class="title-3">实验报告不用再反复按计算器</dt>
+          <dd class="body-3">插入「单位计算」块，写下 <span class="inline-math" data-latex="2\,\mathrm{kg}">2 kg</span> 和 <span class="inline-math" data-latex="3.5\,\mathrm{m/s^2}">3.5 m/s²</span> 自动算出 <span class="inline-math" data-latex="7\,\mathrm{N}">7 N</span>。前面改一个实验数据，后面结果全自动联动更新，量纲对不上立刻标红提醒。</dd>
         </div>
         <div data-edge-glow>
-          <dt class="title-3">自动计算带单位的式子</dt>
-          <dd class="body-3">插入单位计算块，写下质量 <span class="inline-math" data-latex="2\,\mathrm{kg}">2 kg</span> 和加速度 <span class="inline-math" data-latex="3.5\,\mathrm{m/s^2}">3.5 m/s²</span>，就能得到 <span class="inline-math" data-latex="7\,\mathrm{N}">7 N</span>。改动前面的数据时，后续结果会更新，量纲不符时会显示提示。</dd>
+          <dt class="title-3">划选即高亮，长文标重点不切手</dt>
+          <dd class="body-3">划选文字即浮出轻量工具条，一键加粗、套用四色护眼荧光笔（深色模式自动降眩光）或把选中表达式直接转行内公式，节奏丝滑不中断。</dd>
         </div>
         <div data-edge-glow>
-          <dt class="title-3">划选即排版，公式就地快编</dt>
-          <dd class="body-3">划选文字弹出轻量悬浮条，一键加粗、套用荧光笔高亮或转为行内公式；单击已有公式即可就地微调，写推导时不必频繁切出正文。</dd>
+          <dt class="title-3">告别截图：正文直接嵌交互函数图</dt>
+          <dd class="body-3">从「插入 → 交互函数图」把动态坐标图放进文章。拖动参数滑块实时看曲线开口与顶点变化，导出单个离线 HTML 发给别人照样能拖滑块看。</dd>
         </div>
         <div data-edge-glow>
-          <dt class="title-3">按文件夹整理，用 Ctrl+K 直达</dt>
-          <dd class="body-3">用彩色文件夹把课程讲义、题解草稿和实验记录归类，拖拽即可移动，云端同步自动保留归类；按 Ctrl+K 一键搜文档、章节与命令，Ctrl+P 直出 PDF 打印。</dd>
+          <dt class="title-3">按 Ctrl+K 一秒找文档、跳章节、调命令</dt>
+          <dd class="body-3">不用在一堆二级菜单里翻按钮：按 Ctrl+K 统一搜全部草稿、当前章节和编辑器功能，按 Ctrl+P 直接唤起白底 PDF 打印，键盘党全程不离主键区。</dd>
         </div>
         <div data-edge-glow>
-          <dt class="title-3">AI 助手与左右分屏对照</dt>
-          <dd class="body-3">支持左右分屏对照写稿；配置自己的模型接口后，可把选区发给右侧 AI 助手润色推导、核对公式或生成摘要，不打断原有排版。</dd>
+          <dt class="title-3">推导卡壳，把选区直接发给 AI 助手</dt>
+          <dd class="body-3">支持左右分屏对照资料写稿；填上自己的模型接口后，划选一段文字或推导即可送入右侧 AI 助手润色、查漏或写摘要，不破坏原有公式格式。</dd>
         </div>
         <div data-edge-glow>
-          <dt class="title-3">把静态图和 WebP / GIF 变成方程</dt>
-          <dd class="body-3">打开「图片转公式」工作台，支持局部精细框重描静态图，也能解码动态 WebP 与 GIF，生成带变量 k 滑块的 Desmos 动画公式。</dd>
+          <dt class="title-3">Desmos 玩家神器：静图与动图直接转方程</dt>
+          <dd class="body-3">打开「图片转公式」工作台，既能给静态图框选局部细节精细重描，也能把动态 WebP / GIF 自动解帧生成带变量 k 滑块的 Desmos 动画公式。</dd>
         </div>
       </dl>
     </section>
 
     <section class="tagline" aria-label="写作流程">
-      <p class="shell heading-2" data-word-reveal><span>写下</span><span>推导，</span><span>检查</span><span>排版。</span><br><span>从同一份</span><span>文档</span><span>导出</span><span>讲义。</span></p>
+      <p class="shell heading-2" data-word-reveal><span>写公式</span><span>不卡壳，</span><span>换平台</span><span>不乱码。</span><br><span>一份</span><span>Markdown，</span><span>从草稿</span><span>写到成稿。</span></p>
     </section>
 
     <section class="shell detail-section detail-reverse" id="publication" aria-labelledby="publication-title-detail" data-reveal>
       <div class="detail-copy">
-        <h2 class="heading-3" id="publication-title-detail">一份原稿，多平台清晰交付</h2>
-        <p class="body-3">写完的题解和讲义，按需要导出成可归档的 Markdown、可打印的 Word 与 PDF，或高清知识长图、微信公众号和知乎稿件。</p>
+        <h2 class="heading-3" id="publication-title-detail">交作业与发长图，一份原稿一次搞定</h2>
+        <p class="body-3">最烦人的不是写不完，而是写完之后转 Word 公式变糊图、导 PDF 页码断图全乱、转给别人图片打不开。导出前自动体检断图与失效引用，一次性搞定所有格式。</p>
         <dl class="detail-list">
           <div>
-            <dt class="title-3">Markdown 与素材 ZIP</dt>
-            <dd class="body-3">留一份标准 .md 原稿。需要把讲义连同图片发给同学时，可以一起打成 ZIP 打包带走。</dd>
+            <dt class="title-3">Word 可编辑公式、白底 PDF 与高清长图</dt>
+            <dd class="body-3">交课程作业和实验报告直接导 Word（原生公式可再编辑）或白底打印 PDF，可自定义纸张与页边距；发朋友圈、群聊或小红书可一键导出高清知识长图。</dd>
           </div>
           <div>
-            <dt class="title-3">Word、PDF 与高清长图</dt>
-            <dd class="body-3">还要改稿就导出 Word，要打印就存成 PDF，分享到社群可生成高清长图与卡片。排版时可选纸张、页边距和分页，导出前也能检查断图和失效引用。</dd>
+            <dt class="title-3">纯正 Markdown 与素材 ZIP，绝不锁死数据</dt>
+            <dd class="body-3">随时下载标准 .md 原稿，用任何文本工具都能打开；带大量配图和 GIF 的长文可一键打包 ZIP，换设备迁移零丢图。</dd>
           </div>
         </dl>
       </div>
       <figure class="detail-media mint-media" data-edge-glow>
-        <img src="./assets/export-preflight.webp" alt="PDF 导出前检查发现失效的公式引用，并提供定位按钮" width="990" height="411" loading="lazy" decoding="async">
-        <figcaption class="caption-2">导出 PDF 前定位失效的公式引用</figcaption>
+        <img src="./assets/export-card-preview.webp" alt="导出高清图片与知识卡片弹窗，展示学术蓝调配色、矢量公式与实时长图预览" width="1566" height="1067" loading="lazy" decoding="async">
+        <figcaption class="caption-2">纯本地矢量公式渲染：一键导出高清长图与 3:4 知识卡片</figcaption>
       </figure>
     </section>
 
     <aside class="shell publishing-note" aria-labelledby="zhihu-title" data-reveal data-edge-glow>
-      <h2 class="heading-5" id="zhihu-title">继续在知乎编辑</h2>
+      <h2 class="heading-5" id="zhihu-title">终结知乎与公众号「粘过去公式就炸」</h2>
       <div class="publishing-note-body">
-        <p class="body-3">可以把已有的知乎文章或回答通过链接直接导入编辑器整理；写好的题解既可零安装一键复制到知乎写作页，也可安装「Dadealbit Markdown编辑器专用拓展」直接写入知乎草稿箱（支持公式、表格与配图，同一扩展亦包含静态图及 WebP / GIF 动图转 Desmos 方程描图插件）。</p>
+        <p class="body-3">知乎写公式改来改去太痛苦、旧回答想转存 Markdown 却没法导？在这里，贴个知乎文章或回答链接就能反导入编辑器继续改；写好的长文既可零安装一键复制到公众号或知乎写作页（公式、表格、高亮底色完整保留），装上「Dadealbit Markdown编辑器专用拓展（v2.2.2）」还能直接写入知乎草稿箱，并自带一键把静态图和 WebP / GIF 动图送入 Desmos 播放的方程描图插件。</p>
         <div class="publishing-note-links">
           <a class="title-4" href="https://microsoftedge.microsoft.com/addons/detail/jcgmcflilmpcgjbnnachbjioadmnmidc" target="_blank" rel="noopener noreferrer">前往 Edge 商店一键安装「Dadealbit Markdown编辑器专用拓展」</a>
           <a class="caption-2" href="./downloads/Dadealbit-Browser-Extension-v2.2.2.zip" download>Chrome / 离线 ZIP 下载（v2.2.2）</a>
@@ -368,25 +364,25 @@
 
     <section class="detail-band mint-band" id="quickstart" aria-labelledby="quickstart-title">
       <div class="shell guide" data-reveal>
-        <h2 class="heading-3" id="quickstart-title">从手边的一篇笔记开始</h2>
+        <h2 class="heading-3" id="quickstart-title">不用折腾环境，30 秒开始写第一篇</h2>
         <div data-project-card hidden></div>
         <ol class="guide-steps" id="quickstart-steps">
           <li data-edge-glow>
-            <h3 class="title-2">打开编辑器</h3>
-            <p class="body-3">可以直接进入在线版，也可以从官网下载 ZIP，解压后用 Edge 或 Chrome 打开里面的 HTML。</p>
+            <h3 class="title-2">点开就写，或带走单文件离线版</h3>
+            <p class="body-3">点「打开在线编辑器」立刻使用；断网环境或习惯完全本地运行，直接下载单文件离线版 ZIP，解压后双击 HTML 用 Edge / Chrome 打开即可。</p>
             <a class="title-4" data-editor-download-mirror href="./editor/releases/1.4.0-6ea6f25f530e/Dadealbit-Markdown-Editor-v1.4.0.zip" download>官网下载离线版 ZIP</a>
             <div>
               <a class="caption-2" data-editor-download href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/releases/download/v1.4.0/Dadealbit-Markdown-Editor-v1.4.0.html">GitHub 备用下载（HTML）</a>
             </div>
           </li>
           <li data-edge-glow>
-            <h3 class="title-2">新建或打开文档</h3>
-            <p class="body-3">在左侧「文档库」新建或用文件夹整理草稿，或点「打开」导入 .md 文件。写推导时，从工具栏「插入」或快捷键插入行内与行间公式。</p>
+            <h3 class="title-2">建文件夹分类，直接敲公式</h3>
+            <p class="body-3">在左侧「文档库」按科目或专栏建彩色文件夹，或点「打开」导入已有 .md；写推导时按快捷键或点工具栏「公式」，支持符号面板、LaTeX 与中文转写。</p>
           </li>
           <li data-edge-glow>
-            <h3 class="title-2">保存原稿与备份</h3>
-            <p class="body-3">点「保存 → 下载 Markdown」保留可独立打开的文件。需要转移多篇草稿时，可在左侧「文档库」导出整库 JSON 备份。</p>
-            <a class="title-4" href="#migration">查看草稿迁移步骤</a>
+            <h3 class="title-2">一键导出交付或跨设备同步</h3>
+            <p class="body-3">写完点「保存」输出 Word、PDF、Markdown、公众号或知乎稿；换电脑时既可在左侧「文档库」导整库 JSON 备份，也能登录账号按需开启云端同步。</p>
+            <a class="title-4" href="#migration">查看旧站草稿迁移步骤</a>
           </li>
         </ol>
       </div>
@@ -399,40 +395,40 @@
       </div>
       <div class="faq-list">
         <details>
-          <summary class="title-3">草稿和图片存在哪里？</summary>
-          <p class="body-3">草稿和文档里已嵌入的图片保存在当前浏览器的数据里。清除浏览器数据也会删除这些草稿，重要文档可以提前另存为 .md 或备份整个文档库。</p>
+          <summary class="title-3">草稿和图片存在哪里？安全吗？</summary>
+          <p class="body-3">默认全部保存在你当前浏览器的本地数据里，不上传任何服务器。注意清理浏览器站点数据也会清空本地草稿，重要作业和文章建议随手另存 .md、导整库备份或开启云端同步。</p>
         </details>
         <details>
-          <summary class="title-3">登录后会同步什么？本地草稿会上传吗？</summary>
-          <p class="body-3">在首页登录并点击「同步本机字数」时，只会同步各篇草稿的字数与修订时间，用于统计写作字数与趋势图；除非你在编辑器里主动开启云端文档，否则草稿正文仍只保存在当前浏览器里。</p>
+          <summary class="title-3">登录账号后，本地草稿会自动全部上传吗？</summary>
+          <p class="body-3">不会。在首页点击「同步本机字数」只同步字数与修改时间用于画趋势图；只有你在编辑器里主动对某篇稿件开启「保存到云端」，正文与所属文件夹才会同步到云端。</p>
         </details>
         <details>
-          <summary class="title-3">导入 Markdown 后，图片为什么没显示？</summary>
-          <p class="body-3">有些导出工具把图片放在旁边的 assets 文件夹。导入后可以点「选导出文件夹修复」，选择包含 assets 的目录，让编辑器重新匹配相对路径。</p>
+          <summary class="title-3">从别的软件导入 Markdown 后，图片没显示怎么办？</summary>
+          <p class="body-3">Typora / Obsidian 等工具常把图片放在旁边的 assets 文件夹。导入后点击「选导出文件夹修复」，选中包含 assets 的目录，编辑器会自动重新接回全部相对路径图片（含 GIF）。</p>
         </details>
         <details>
-          <summary class="title-3">公式出现红框，怎么修？</summary>
-          <p class="body-3">点击红框查看并修改 LaTeX。多处公式有问题时，可以先运行「检查图片与公式」，再按提示修正仍未通过渲染的公式。</p>
+          <summary class="title-3">公式标红框、导出前发现断链怎么修？</summary>
+          <p class="body-3">点击红框即可直接修改对应 LaTeX；全文多处报错时点「更多 → 检查图片与公式」一键批量修复常见写法，导出前点「导出前检查」可逐条定位断图与失效编号。</p>
         </details>
         <details>
-          <summary class="title-3">深色主题下能导出白底 PDF 吗？</summary>
-          <p class="body-3">可以。打印和另存为 PDF 时会使用浅色样式。纸张大小、页边距和分页可以在出版设置里调整。</p>
+          <summary class="title-3">平时开深色模式写稿，导出的 PDF 会是黑底吗？</summary>
+          <p class="body-3">不会。按 Ctrl+P 打印或另存为 PDF 时会自动切换为清爽白底与浅色荧光笔样式，纸张大小、页边距和分页都可在导出前微调。</p>
         </details>
         <details>
-          <summary class="title-3">哪些功能需要 Windows？</summary>
-          <p class="body-3">单文件 HTML 可用浏览器打开。独立桌面模式和知乎助手提供 Windows 版本。</p>
+          <summary class="title-3">支持 macOS / Linux 吗？哪些能力需要装扩展？</summary>
+          <p class="body-3">在线版与离线单文件 HTML 在 Windows、macOS、Linux 的现代浏览器里开箱即用；一键直写知乎草稿箱和一键将曲线/动图送入 Desmos 只需安装跨平台浏览器扩展（Edge 商店或 Chrome 离线 ZIP）。</p>
         </details>
         <details id="migration">
           <summary class="title-3">如何从旧版 GitHub Pages 迁移草稿？</summary>
-          <p class="body-3">浏览器按网站地址保存草稿。用原来的浏览器<a href="https://dadeal167.github.io/Dadeal.bit-Markdown-Editor/">打开旧版编辑器</a>，依次选择「文档」「备份全部文档」；再<a href="./editor/index.html">打开新站编辑器</a>，在左侧「文档库」选择「恢复备份」，选中刚下载的 JSON 文件即可。</p>
+          <p class="body-3">浏览器按网站域名隔离本地草稿。用原来的浏览器<a href="https://dadeal167.github.io/Dadeal.bit-Markdown-Editor/">打开旧版编辑器</a>，依次选择「文档」「备份全部文档」；再<a href="./editor/index.html">打开新站编辑器</a>，在左侧「文档库」选择「恢复备份」，选中刚下载的 JSON 文件即可。</p>
         </details>
       </div>
     </section>
 
     <section class="shell next-steps" aria-labelledby="start-title" data-reveal data-edge-glow data-peel-room>
       <div>
-        <h2 class="heading-3" id="start-title">开始写作</h2>
-        <p class="body-3">在浏览器中直接写作，或从官网下载离线版。Windows 知乎助手可在 GitHub 发布页下载。</p>
+        <h2 class="heading-3" id="start-title">现在就写第一条公式</h2>
+        <p class="body-3">无需注册、不用装环境，打开浏览器直接开写，或把单文件离线版存进 U 盘随时用。</p>
       </div>
       <div class="actions" data-glass-controls>
         <span class="peel-editor-action">
