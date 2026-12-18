@@ -70,7 +70,22 @@
 }
 .account-close:is(:hover, :focus-visible) { background: var(--accent-light); }
 .account-close:focus-visible { outline-offset: -2px; }
-.account-sign-in, .account-email-form, .account-session { display: grid; gap: .625rem; }
+.account-sign-in, .account-email-form, .account-session { display: grid; gap: .75rem; }
+.account-field { display: grid; gap: .4rem; }
+.account-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.account-steam-hint {
+  color: var(--muted);
+  font-size: .75rem;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+.account-field:has([data-steam-ready]) .account-steam-hint { opacity: .82; }
+.account-secondary-action { display: grid; }
 .account-divider {
   display: flex;
   align-items: center;
@@ -84,17 +99,149 @@
   background: var(--line);
   content: "";
 }
-.account-email-form input {
-  width: 100%;
-  min-height: 2.75rem;
-  padding: .5rem .75rem;
-  border: 1px solid #bab3d0;
-  border-radius: .625rem;
-  background: var(--paper);
-  color: inherit;
-  font: inherit;
+.account-email-form {
+  --steam-edge: inset 3px 3px 6px -2px rgb(var(--shadow-ink) / 16%), inset -2px -2px 4px -1px rgb(255 255 255 / 92%);
+  --steam-clear: color-mix(in srgb, var(--surface) 72%, #dfdbe9);
+  --steam-fog: color-mix(in srgb, var(--surface) 84%, #e7e4f0);
+  --steam-milk: rgb(255 255 255 / 44%);
+  --steam-ink: #262238;
 }
-.account-email-form input:focus-visible { outline-offset: 1px; }
+:root[data-site-daylight] .account-email-form {
+  --steam-clear: color-mix(in srgb, var(--surface) 76%, #e7dee2);
+  --steam-fog: color-mix(in srgb, var(--surface) 88%, #efe7ea);
+  --steam-ink: color-mix(in srgb, var(--accent) 32%, #24202c);
+}
+.account-steam-plain {
+  width: 100%;
+  height: 3.25rem;
+  padding: 0 1.05rem;
+  border: 0;
+  outline: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 86%, var(--paper));
+  color: var(--steam-ink);
+  font: inherit;
+  font-size: 1rem;
+  letter-spacing: .015em;
+  box-shadow: var(--steam-edge);
+}
+.account-steam-plain:focus-visible { outline: 0; box-shadow: var(--steam-edge), 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent); }
+.account-steam-glass {
+  position: relative;
+  isolation: isolate;
+  height: 3.25rem;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--steam-fog);
+  cursor: default;
+}
+.account-steam-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow: var(--steam-edge);
+  pointer-events: none;
+}
+.account-steam-glass:has(:focus-visible)::after {
+  box-shadow: var(--steam-edge), inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.account-steam-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.account-steam-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0 1.05rem;
+  border: 0;
+  outline: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--steam-ink);
+  font: inherit;
+  font-size: 1rem;
+  letter-spacing: .02em;
+}
+.account-steam-glass[data-steam-ready] .account-steam-input {
+  color: transparent;
+  caret-color: transparent;
+  cursor: default;
+}
+.account-steam-glass[data-steam-ready] .account-steam-input::-ms-reveal,
+.account-steam-glass[data-steam-ready] .account-steam-input::-ms-clear {
+  display: none;
+}
+.account-steam-glass[data-steam-ready] .account-steam-input::selection {
+  background: rgb(72 149 252 / 22%);
+  color: transparent;
+}
+.account-steam-login {
+  position: relative;
+  width: 100%;
+  height: 3.25rem;
+  margin-top: .25rem;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 14px;
+  color: #fff;
+  font: inherit;
+  font-size: .975rem;
+  font-weight: 600;
+  letter-spacing: -.005em;
+  cursor: pointer;
+  background: #4895fc linear-gradient(180deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 0%) 55%, rgb(10 40 110 / 8%));
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 28%), inset 0 -2px 4px rgb(10 40 110 / 8%),
+    0 1px 2px rgb(30 90 200 / 16%), 0 6px 16px -6px rgb(72 149 252 / 55%);
+  transition: background-color .25s ease, box-shadow .3s ease, transform .55s cubic-bezier(.34, 1.56, .64, 1);
+}
+.account-steam-login:hover:not(:disabled) {
+  background-color: #529cfd;
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 30%), inset 0 -2px 4px rgb(10 40 110 / 8%),
+    0 1px 2px rgb(30 90 200 / 16%), 0 8px 20px -6px rgb(72 149 252 / 60%);
+}
+.account-steam-login:active:not(:disabled) {
+  transform: scale(.97);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 20%), inset 0 1px 3px rgb(10 40 110 / 12%),
+    0 1px 1px rgb(30 90 200 / 14%), 0 2px 6px -3px rgb(72 149 252 / 40%);
+  transition: background-color .25s ease, box-shadow .14s ease-out, transform .14s cubic-bezier(.3, .7, .4, 1);
+}
+.account-steam-login:focus-visible { outline: 0; box-shadow: 0 0 0 3px rgb(72 149 252 / 38%); }
+.account-steam-login[data-phase="busy"],
+.account-steam-login[data-phase="done"] { cursor: default; }
+.account-steam-labels { display: grid; place-items: center; }
+.account-steam-labels > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateY(12px) scale(.96);
+  transition: opacity .32s ease, filter .38s ease, transform .5s cubic-bezier(.2, .8, .2, 1);
+}
+.account-steam-labels > span[data-at="past"] { transform: translateY(-12px) scale(.96); }
+.account-steam-labels > span[data-at="now"] { opacity: 1; filter: none; transform: none; transition-delay: .06s; }
+.account-steam-spinner { animation: account-steam-spin .8s linear infinite; }
+@keyframes account-steam-spin { to { rotate: 1turn; } }
+.account-steam-tick path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset .4s cubic-bezier(.3, .7, .3, 1) .16s;
+}
+[data-at="now"] > .account-steam-tick path { stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .account-steam-login, .account-steam-labels > span, .account-steam-tick path { transition: none; }
+  .account-steam-spinner { animation: none; }
+}
 .account-identity { overflow-wrap: anywhere; }
 .account-status, .writing-status, .writing-note { color: var(--muted); }
 .account-status:not(:empty) { margin-top: .875rem; }
@@ -325,5 +472,6 @@
 
 @media (forced-colors: active) {
   .account-dialog, .writing-stats { border-color: CanvasText; }
-  .account-email-form input { border-color: CanvasText; }
+  .account-steam-plain, .account-steam-glass { border: 1px solid CanvasText; }
+  .account-steam-login { border: 1px solid ButtonText; }
 }

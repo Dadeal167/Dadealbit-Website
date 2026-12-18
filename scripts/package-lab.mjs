@@ -10,7 +10,7 @@ const reactDomRequire = createRequire(require.resolve('react-dom/package.json'))
 const locate = (file) => fileURLToPath(new URL(`../${file}`, import.meta.url))
 
 const license = (await readFile(locate('assets/lab/ui-library/LICENSE'), 'utf8')).trim()
-const notice = `/*! UI Library — https://uilibrary.dev/lab/glow/code/raw and https://uilibrary.dev/lab/project/code/raw\n${license}\n*/`
+const notice = `/*! UI Library — https://uilibrary.dev/lab/glow/code/raw, https://uilibrary.dev/lab/project/code/raw, https://uilibrary.dev/lab/steam/code/raw and https://uilibrary.dev/lab/cat/code/raw\n${license}\n*/`
 const reactLicenses = await Promise.all([
   require.resolve('react/package.json'),
   require.resolve('react-dom/package.json'),

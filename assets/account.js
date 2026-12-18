@@ -15,6 +15,23 @@ const emailForm = dialog.querySelector("[data-account-email-form]");
 const emailInput = emailForm.elements.namedItem("email");
 const passwordInput = emailForm.elements.namedItem("password");
 const passwordButton = emailForm.querySelector('button[type="submit"]');
+const phaseOrder = ["idle", "busy", "done"];
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+function setLoginPhase(phase) {
+  if (!passwordButton) return;
+  passwordButton.dataset.phase = phase;
+  const now = phaseOrder.indexOf(phase);
+  for (const span of passwordButton.querySelectorAll("[data-phase-label]")) {
+    const key = span.dataset.phaseLabel;
+    const i = phaseOrder.indexOf(key);
+    const at = phase === "idle"
+      ? (key === "idle" ? "now" : "next")
+      : (i < now ? "past" : i === now ? "now" : "next");
+    span.dataset.at = at;
+    span.setAttribute("aria-hidden", String(key !== phase));
+  }
+}
 const emailLinkButton = emailForm.querySelector("[data-account-email-link]");
 const sessionPanel = dialog.querySelector("[data-account-session]");
 const identity = dialog.querySelector("[data-account-identity]");
@@ -157,11 +174,16 @@ emailForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const email = emailInput.value.trim();
   const password = passwordInput.value;
+  setLoginPhase("busy");
   void submitSignIn("正在登录…", "暂时无法登录，请重试。", async (client) => {
     const { data, error } = await client.auth.signInWithPassword({ email, password });
     if (error) throw error;
+    setLoginPhase("done");
+    if (!reducedMotion.matches) await new Promise((resolve) => setTimeout(resolve, 620));
     renderSession(client, data.user);
     signOutButton.focus();
+  }).finally(() => {
+    setLoginPhase("idle");
   });
 });
 
@@ -178,7 +200,10 @@ emailLinkButton.addEventListener("click", () => {
   });
 });
 
-dialog.addEventListener("close", () => { passwordInput.value = ""; });
+dialog.addEventListener("close", () => {
+  passwordInput.value = "";
+  setLoginPhase("idle");
+});
 
 signOutButton.addEventListener("click", async () => {
   signOutButton.disabled = true;
@@ -188,7 +213,7 @@ signOutButton.addEventListener("click", async () => {
     if (error) throw error;
     renderSession(client, null);
     showStatus("已退出登录。");
-    githubButton.focus();
+    (dialog.querySelector("[data-account-github-active]") ?? githubButton).focus();
   } catch {
     showStatus("暂时无法退出登录，请重试。", true);
   } finally {
