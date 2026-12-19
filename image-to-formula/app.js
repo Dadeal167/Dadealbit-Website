@@ -19,6 +19,7 @@ const formulaField = byId('formula');
 const status = byId('status');
 const stageMessage = byId('stage-message');
 const copyButton = byId('copy');
+const copyDesmosScript = byId('copy-desmos-script');
 const exportJson = byId('export-json');
 const exportSvg = byId('export-svg');
 const insertArtwork = byId('insert-artwork');
@@ -60,6 +61,10 @@ const animMeta = byId('anim-meta');
 const animFramesField = byId('anim-frames-field');
 const animFrames = byId('anim-frames');
 const animFramesSetting = byId('anim-frames-setting');
+const animRangeField = byId('anim-range-field');
+const animRangeSetting = byId('anim-range-setting');
+const animStart = byId('anim-start');
+const animEnd = byId('anim-end');
 const animLoadField = byId('anim-load-field');
 const animLoad = byId('anim-load');
 const defaultFormulaNote = byId('formula-note').textContent;
@@ -355,7 +360,7 @@ function setStatus(message, error = false) {
 function setResultControls(enabled) {
   artworkReady = enabled;
   insertArtwork.disabled = !artworkReady || sendingArtwork;
-  for (const element of [shape, copyButton, exportJson, exportSvg, ...regionList.children]) element.disabled = !enabled;
+  for (const element of [shape, copyButton, copyDesmosScript, exportJson, exportSvg, ...regionList.children]) element.disabled = !enabled;
   updateRegionPaging(enabled);
 }
 
@@ -383,6 +388,7 @@ function useSource(image, name, savedSource) {
   }
   animBar.hidden = true;
   animFramesField.hidden = true;
+  animRangeField.hidden = true;
   animLoadField.hidden = true;
   if (roiControls) roiControls.hidden = false;
   byId('formula-note').textContent = defaultFormulaNote;
@@ -424,6 +430,8 @@ function useAnimatedSource(info, name) {
     bytes: info.bytes,
     type: info.type,
     rawFrameCount: info.rawFrameCount,
+    rangeStart: 1,
+    rangeEnd: info.rawFrameCount,
     maxFrames: info.maxFrames,
     poster: info.poster,
     frames: [],
@@ -440,7 +448,15 @@ function useAnimatedSource(info, name) {
   if (shapeLabel) shapeLabel.textContent = '跳到公式组';
   animBar.hidden = false;
   animFramesField.hidden = false;
+  animRangeField.hidden = info.rawFrameCount <= 2;
   animLoadField.hidden = false;
+  animStart.min = '1';
+  animStart.max = String(Math.max(1, info.rawFrameCount - 1));
+  animStart.value = '1';
+  animEnd.min = '2';
+  animEnd.max = String(info.rawFrameCount);
+  animEnd.value = String(info.rawFrameCount);
+  animRangeSetting.value = `1–${info.rawFrameCount} 帧`;
   animFrames.min = '2';
   animFrames.max = String(info.maxFrames);
   animFrames.value = String(info.defaultFrames);
@@ -690,12 +706,14 @@ async function generate(signal) {
     sampler.imageSmoothingQuality = 'high';
 
     if (source.animated) {
-      const targetFrames = Math.max(2, Math.min(source.maxFrames, animFrames.valueAsNumber || source.maxFrames));
+      const range = window.EquationAnimation.clampRange(source.rawFrameCount, animStart.valueAsNumber, animEnd.valueAsNumber);
+      const maxSelectable = Math.min(window.EquationAnimation.MAX_SELECTABLE_FRAMES, range.span);
+      const targetFrames = Math.max(2, Math.min(maxSelectable, animFrames.valueAsNumber || maxSelectable));
       setStatus('正在加载动图引擎并解码帧…');
       stageMessage.textContent = '正在解码动画帧…';
       const [animMod, extracted] = await Promise.all([
         getAnimModule(),
-        window.EquationAnimation.extractFrames(source.bytes, source.type, source.rawFrameCount, targetFrames, signal)
+        window.EquationAnimation.extractFrames(source.bytes, source.type, source.rawFrameCount, targetFrames, signal, range.start, range.end)
       ]);
       if (signal.aborted) return;
       source.frames = extracted.frames;
@@ -744,7 +762,9 @@ async function generate(signal) {
         height: tracedFrames[0].height,
         frames: tracedFrames,
         totalDurationMs: extracted.totalDurationMs,
-        rawFrameCount: extracted.rawFrameCount
+        rawFrameCount: extracted.rawFrameCount,
+        rangeStart: extracted.rangeStart,
+        rangeEnd: extracted.rangeEnd
       };
       showAnimatedResult(result, 1);
       return;
@@ -957,9 +977,13 @@ function showAnimatedResult(animResult, startFrame = 1) {
   animK.max = String(totalFrames);
   animK.disabled = !totalCurves;
   animPlay.disabled = !totalCurves;
-  animMeta.textContent = totalCurves
-    ? `原动图 ${animResult.rawFrameCount} 帧 · 约 ${loopSec}s · 均 ${number.format(avgShapes)} 块/帧 · ${number.format(totalBatches)} 条公式`
+  const trimmed = animResult.rangeStart > 1 || animResult.rangeEnd < animResult.rawFrameCount;
+  const rangeLabel = trimmed
+    ? `第 ${animResult.rangeStart}–${animResult.rangeEnd} 帧 / 共 ${animResult.rawFrameCount} 帧`
     : `原动图 ${animResult.rawFrameCount} 帧`;
+  animMeta.textContent = totalCurves
+    ? `${rangeLabel} · 约 ${loopSec}s · 均 ${number.format(avgShapes)} 块/帧 · ${number.format(totalBatches)} 条公式`
+    : rangeLabel;
 
   showAnimatedFrame(startFrame, true);
   setResultControls(Boolean(totalCurves));
@@ -1099,6 +1123,39 @@ byId('example').addEventListener('click', loadExample);
 colors.addEventListener('input', scheduleTrace);
 resolution.addEventListener('input', scheduleTrace);
 animFrames.addEventListener('input', scheduleTrace);
+function handleAnimRangeChange(changed) {
+  if (!source?.animated) return;
+  const total = source.rawFrameCount;
+  let start = Math.floor(Number(animStart.value) || 1);
+  let end = Math.floor(Number(animEnd.value) || total);
+  start = Math.max(1, Math.min(total - 1, start));
+  end = Math.max(2, Math.min(total, end));
+  if (start >= end) {
+    if (changed === 'start') {
+      end = Math.min(total, start + 1);
+      start = Math.max(1, end - 1);
+    } else {
+      start = Math.max(1, end - 1);
+      end = Math.min(total, start + 1);
+    }
+  }
+  animStart.value = String(start);
+  animEnd.value = String(end);
+  if (start === source.rangeStart && end === source.rangeEnd) return;
+  source.rangeStart = start;
+  source.rangeEnd = end;
+  const span = end - start + 1;
+  const maxFrames = Math.min(window.EquationAnimation.MAX_SELECTABLE_FRAMES, span);
+  animFrames.max = String(maxFrames);
+  animFrames.disabled = maxFrames <= 2;
+  if (animFrames.valueAsNumber > maxFrames) animFrames.value = String(maxFrames);
+  if (animFrames.valueAsNumber < 2) animFrames.value = '2';
+  animFramesSetting.value = `${animFrames.value} 帧`;
+  animRangeSetting.value = `${start}–${end} 帧`;
+  scheduleTrace();
+}
+animStart.addEventListener('change', () => handleAnimRangeChange('start'));
+animEnd.addEventListener('change', () => handleAnimRangeChange('end'));
 reduceSpeckles.addEventListener('change', scheduleTrace);
 animLoad.addEventListener('change', () => {
   if (result?.animated && !resultStage.hasAttribute('aria-busy')) showAnimatedResult(result, currentFrame);
@@ -1194,6 +1251,88 @@ copyButton.addEventListener('click', async () => {
     }
   }
   setStatus(note);
+});
+function buildDesmosConsoleScript(rawGraph) {
+  let payload;
+  if (rawGraph.dataFolder) {
+    payload = {
+      bounds: rawGraph.bounds,
+      dataFolder: rawGraph.dataFolder,
+      layerFolders: rawGraph.layerFolders || [],
+      controlExpressions: rawGraph.controlExpressions || [],
+      expressions: rawGraph.expressions || []
+    };
+  } else {
+    const dataFolder = { id: 'equation_art_data', type: 'folder', title: '贝塞尔求值与共享函数', collapsed: true };
+    const fillFolder = { id: 'equation_art_fills', type: 'folder', title: '色块填充', collapsed: true };
+    const expressions = (rawGraph.expressions || []).map(expr => ({
+      ...expr,
+      folderId: /^equation_art_helper_/.test(expr.id || '') ? dataFolder.id : fillFolder.id
+    }));
+    payload = {
+      bounds: rawGraph.bounds,
+      dataFolder,
+      layerFolders: [fillFolder],
+      controlExpressions: [],
+      expressions
+    };
+  }
+  const serialized = JSON.stringify(payload);
+  return `(() => {
+  const g = ${serialized};
+  const calc = window.Calc;
+  if (!calc || typeof calc.setState !== 'function') {
+    console.error('请先打开 https://www.desmos.com/calculator 并等待画板加载完成后再运行此脚本。');
+    return;
+  }
+  const original = calc.getState();
+  const folderIds = new Set(['equation_art_data', 'equation_art_fills', 'equation_art_roi', 'equation_art_ink']);
+  if (g.dataFolder && g.dataFolder.id) folderIds.add(g.dataFolder.id);
+  for (const f of (g.layerFolders || [])) if (f && f.id) folderIds.add(f.id);
+  const isGen = id => folderIds.has(id) || /^equation_art_(?:helper|shape)_\\d+(?:_outline_\\d+)?$/.test(id || '') || /^equation_art_frame(?:_\\d+)?$/.test(id || '');
+  const retained = original.expressions.list.filter(item => !isGen(item.id) && !(item.folderId && isGen(item.folderId)));
+  const hasOther = retained.some(item => item.latex || item.type !== 'expression');
+  const [first, ...rest] = g.expressions;
+  const imported = first ? [{ ...first, id: 'equation_art_helper_' + Date.now() }, ...rest] : [];
+  const paper = calc.graphpaperBounds && calc.graphpaperBounds.pixelCoordinates;
+  const b = g.bounds;
+  let viewport = { xmin: b.left, xmax: b.right, ymin: b.bottom, ymax: b.top };
+  if (paper && paper.width > 0 && paper.height > 0) {
+    const scale = Math.min(paper.width / (b.right - b.left), paper.height / (b.top - b.bottom));
+    if (Number.isFinite(scale) && scale > 0) {
+      const cx = (b.left + b.right) / 2, cy = (b.bottom + b.top) / 2;
+      viewport = { xmin: cx - paper.width / scale / 2, xmax: cx + paper.width / scale / 2, ymin: cy - paper.height / scale / 2, ymax: cy + paper.height / scale / 2 };
+    }
+  }
+  const settings = { ...original.graph, viewport };
+  if (settings.__v12ViewportLatexStash) {
+    settings.__v12ViewportLatexStash = Object.fromEntries(Object.entries(viewport).map(([k, v]) => [k, String(v)]));
+  }
+  if (!hasOther) Object.assign(settings, { showGrid: false, showXAxis: false, showYAxis: false });
+  const folders = [g.dataFolder, ...(g.layerFolders || [])].filter(Boolean);
+  const grouped = folders.flatMap(f => [f, ...imported.filter(e => e.folderId === f.id)]);
+  const kept = hasOther ? retained : [];
+  const list = [...kept, ...(g.controlExpressions || []), ...grouped, ...imported.filter(e => !e.folderId)];
+  calc.setState({ ...original, graph: settings, expressions: { ...original.expressions, list } }, { allowUndo: true });
+  console.info('Dadealbit 图片转公式已导入 Desmos（共 ' + imported.length + ' 条表达式）。');
+})();`;
+}
+
+copyDesmosScript.addEventListener('click', async () => {
+  const graph = result?.animated ? animGraph : (result ? EquationVector.desmosGraph(result, outline.checked) : null);
+  if (!graph) return;
+  const script = buildDesmosConsoleScript(graph);
+  try {
+    await navigator.clipboard.writeText(script);
+  } catch {
+    if (!copyWithSelection(script)) {
+      setStatus('无法访问剪贴板。请检查浏览器权限，或改用「导出 Desmos JSON」。', true);
+      return;
+    }
+  }
+  setStatus(result?.animated
+    ? '已复制 Desmos 动画导入脚本！打开 Desmos 按 F12 切到 Console 粘贴回车，点击 k 滑块即可播放。'
+    : '已复制 Desmos 导入脚本！打开 Desmos 按 F12 切到 Console 粘贴回车即可绘制。');
 });
 exportJson.addEventListener('click', () => {
   if (result?.animated) {

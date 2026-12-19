@@ -7,12 +7,12 @@ export function renderEditorShell(html, releasePath, files) {
     .replace(/<script\s+type="module"(?=[\s>])/i, '<script data-editor-entry type="module"')
     .replace(/<link\s+rel="icon"\s+href="data:,"\s*\/?>/i, `<link rel="icon" href="${appIcon}" type="image/png">`)
     .replace('</head>', () => `<link rel="manifest" href="./${releasePath}manifest.webmanifest">
-  <meta name="description" content="Dadealbit 在线 Markdown 编辑器，支持数学公式实时预览、讲义排版、本地离线草稿与云端同步。">
+  <meta name="description" content="Dadealbit 在线 Markdown 编辑器，支持数学公式实时预览、截图识别公式、本地离线草稿与云端同步。">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Dadealbit">
   <meta property="og:url" content="https://dadealbit.xyz/editor/">
   <meta property="og:title" content="在线编辑器 · Dadealbit">
-  <meta property="og:description" content="在浏览器里写数学公式、整理笔记和排出讲义，支持离线写作与云端同步。">
+  <meta property="og:description" content="在浏览器里写数学公式、整理理科笔记并导出 Word / PDF / 高清长图，支持离线写作与云端同步。">
   <meta property="og:image" content="https://dadealbit.xyz/assets/editor-writing-preview.png">
   <link rel="canonical" href="https://dadealbit.xyz/editor/">
   <link rel="apple-touch-icon" href="${appIcon}">
@@ -80,6 +80,57 @@ function startupStyles() {
     }
     #editor-startup button { border: 0; background: #3158d7; color: #fff; cursor: pointer; }
     #editor-startup :focus-visible { outline: 2px solid #3158d7; outline-offset: 3px; }
+    #editor-update-toast {
+      position: fixed;
+      right: 20px;
+      bottom: 48px;
+      z-index: 2147483640;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px 8px 14px;
+      border: 1px solid #d4dceb;
+      border-radius: 999px;
+      background: #fff;
+      color: #18213b;
+      box-shadow: 0 10px 28px rgba(24, 33, 59, .14);
+      font: 500 13px/1.4 system-ui, "Microsoft YaHei", sans-serif;
+    }
+    #editor-update-toast[hidden] { display: none; }
+    #editor-update-apply {
+      border: 0;
+      border-radius: 999px;
+      padding: 5px 12px;
+      background: #3158d7;
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #editor-update-apply:hover:enabled { background: #2648b8; }
+    #editor-update-apply:disabled { opacity: .65; cursor: default; }
+    #editor-update-dismiss {
+      border: 0;
+      background: transparent;
+      color: #6b7690;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      font: 600 15px/1 system-ui, sans-serif;
+      cursor: pointer;
+    }
+    #editor-update-dismiss:hover { background: rgba(24, 33, 59, .08); color: #18213b; }
+    [data-theme='dark'] #editor-update-toast {
+      background: #1f2430;
+      border-color: #364055;
+      color: #e6ecf7;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .42);
+    }
+    [data-theme='dark'] #editor-update-apply { background: #5a8bff; color: #0e1320; }
+    [data-theme='dark'] #editor-update-apply:hover:enabled { background: #749eff; }
+    [data-theme='dark'] #editor-update-dismiss { color: #9aa7bf; }
+    [data-theme='dark'] #editor-update-dismiss:hover { background: rgba(255, 255, 255, .1); color: #eef3fc; }
+    @media print { #editor-update-toast { display: none !important; } }
   </style>`
 }
 
@@ -94,6 +145,11 @@ const startupBody = `<aside id="editor-startup" aria-labelledby="startup-title">
       <a id="startup-fallback" href="${offlineDownload}" hidden>下载离线版</a>
       <noscript><p>请启用 JavaScript 后重新打开编辑器。</p></noscript>
     </section>
+  </aside>
+  <aside id="editor-update-toast" role="status" aria-live="polite" hidden>
+    <span>发现编辑器新版本</span>
+    <button id="editor-update-apply" type="button">立即更新</button>
+    <button id="editor-update-dismiss" type="button" aria-label="稍后再说">×</button>
   </aside>
   <script>
     (() => {
@@ -113,7 +169,42 @@ const startupBody = `<aside id="editor-startup" aria-labelledby="startup-title">
 
       function registerOfflineCache() {
         if (!('serviceWorker' in navigator)) return;
-        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+        let userTriggeredUpdate = false;
+        let refreshing = false;
+        const showUpdateToast = worker => {
+          if (!worker || !navigator.serviceWorker.controller) return;
+          const toast = document.getElementById('editor-update-toast');
+          const apply = document.getElementById('editor-update-apply');
+          const dismiss = document.getElementById('editor-update-dismiss');
+          if (!toast || !apply || !dismiss) return;
+          toast.hidden = false;
+          apply.disabled = false;
+          apply.textContent = '立即更新';
+          apply.onclick = () => {
+            userTriggeredUpdate = true;
+            apply.disabled = true;
+            apply.textContent = '更新中…';
+            worker.postMessage('SKIP_WAITING');
+          };
+          dismiss.onclick = () => { toast.hidden = true; };
+        };
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!userTriggeredUpdate || refreshing) return;
+          refreshing = true;
+          location.reload();
+        });
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+          if (reg.waiting && navigator.serviceWorker.controller) showUpdateToast(reg.waiting);
+          reg.addEventListener('updatefound', () => {
+            const next = reg.installing;
+            if (!next) return;
+            next.addEventListener('statechange', () => {
+              if (next.state === 'installed' && navigator.serviceWorker.controller) {
+                showUpdateToast(reg.waiting || next);
+              }
+            });
+          });
+        }).catch(() => {});
       }
 
       function updateStartup() {
@@ -160,6 +251,10 @@ const shellUrl = localUrl(${JSON.stringify(offlineShell)});
 const core = ${JSON.stringify(coreFiles.map(file => releasePath + file))}.map(localUrl);
 const assets = new Set(${JSON.stringify(files.map(file => releasePath + file))}.map(localUrl));
 const recoveryHtml = ${JSON.stringify(offlineRecovery)};
+
+self.addEventListener('message', event => {
+  if (event.data === 'SKIP_WAITING') self.skipWaiting();
+});
 
 self.addEventListener('install', event => {
   const requests = [shellUrl, ...core].map(url => new Request(url, { redirect: 'error' }));

@@ -38,12 +38,24 @@
     return 100;
   }
 
-  function sampleIndices(rawFrameCount, targetCount) {
-    const count = Math.max(2, Math.min(rawFrameCount, targetCount));
-    if (count >= rawFrameCount) return Array.from({ length: rawFrameCount }, (_, i) => i);
+  function clampRange(rawFrameCount, rangeStart = 1, rangeEnd = rawFrameCount) {
+    const total = Math.max(1, Math.floor(rawFrameCount || 1));
+    if (total <= 1) return { start: 1, end: 1, span: 1 };
+    let start = Math.floor(Number(rangeStart) || 1);
+    let end = Math.floor(Number(rangeEnd) || total);
+    start = Math.max(1, Math.min(total - 1, start));
+    end = Math.max(start + 1, Math.min(total, end));
+    return { start, end, span: end - start + 1 };
+  }
+
+  function sampleIndices(rawFrameCount, targetCount, rangeStart = 1, rangeEnd = rawFrameCount) {
+    const { start, span } = clampRange(rawFrameCount, rangeStart, rangeEnd);
+    const base = start - 1;
+    const count = Math.max(2, Math.min(span, targetCount));
+    if (count >= span) return Array.from({ length: span }, (_, i) => base + i);
     const indices = [];
     for (let i = 0; i < count; i++) {
-      indices.push(Math.floor((i * rawFrameCount) / count));
+      indices.push(base + Math.floor((i * span) / count));
     }
     return indices;
   }
@@ -103,13 +115,16 @@
     }
   }
 
-  async function extractFrames(bytes, type, rawFrameCount, targetCount, signal) {
+  async function extractFrames(bytes, type, rawFrameCount, targetCount, signal, rangeStart = 1, rangeEnd = rawFrameCount) {
     if (typeof root.ImageDecoder !== 'function') {
       throw new Error('当前浏览器不支持动态图片逐帧解码。');
     }
-    const indices = sampleIndices(rawFrameCount, targetCount);
+    const range = clampRange(rawFrameCount, rangeStart, rangeEnd);
+    const indices = sampleIndices(rawFrameCount, targetCount, range.start, range.end);
     const decoder = new root.ImageDecoder({ data: bytes.slice(), type, preferAnimation: true });
     const frames = [];
+    let firstTimestampUs = null;
+    let firstIndex = null;
     let lastTimestampUs = 0;
     let lastIndex = 0;
 
@@ -123,6 +138,10 @@
           const canvas = frameToCanvas(decoded.image);
           const durationMs = normalizeDurationMs(decoded.image.duration);
           const timestampUs = Number.isFinite(decoded.image.timestamp) ? decoded.image.timestamp : 0;
+          if (firstIndex === null) {
+            firstIndex = frameIndex;
+            firstTimestampUs = timestampUs;
+          }
           lastTimestampUs = timestampUs;
           lastIndex = frameIndex;
           frames.push({
@@ -141,30 +160,37 @@
     }
 
     let totalDurationMs;
-    if (indices.length >= rawFrameCount) {
+    if (indices.length >= range.span) {
       totalDurationMs = frames.reduce((sum, frame) => sum + frame.durationMs, 0);
-    } else if (lastIndex > 0 && lastTimestampUs > 0) {
-      const avgRawMs = (lastTimestampUs / lastIndex) / 1000;
-      totalDurationMs = Math.round(avgRawMs * rawFrameCount);
+    } else if (firstIndex !== null && lastIndex > firstIndex && lastTimestampUs > firstTimestampUs) {
+      const avgRawMs = ((lastTimestampUs - firstTimestampUs) / (lastIndex - firstIndex)) / 1000;
+      totalDurationMs = Math.round(avgRawMs * range.span);
     } else {
       const avgMs = frames.reduce((sum, frame) => sum + frame.durationMs, 0) / Math.max(1, frames.length);
-      totalDurationMs = Math.round(avgMs * rawFrameCount);
+      totalDurationMs = Math.round(avgMs * range.span);
     }
     totalDurationMs = Math.max(200, Math.min(60000, totalDurationMs || frames.length * 100));
 
     const stepMs = Math.max(30, Math.round(totalDurationMs / Math.max(1, frames.length)));
     const normalizedFrames = frames.map(frame => ({
       ...frame,
-      displayDurationMs: indices.length >= rawFrameCount ? frame.durationMs : stepMs
+      displayDurationMs: indices.length >= range.span ? frame.durationMs : stepMs
     }));
 
-    return { frames: normalizedFrames, totalDurationMs, rawFrameCount };
+    return {
+      frames: normalizedFrames,
+      totalDurationMs,
+      rawFrameCount,
+      rangeStart: range.start,
+      rangeEnd: range.end
+    };
   }
 
   const api = {
     MAX_SELECTABLE_FRAMES,
     DEFAULT_TARGET_FRAMES,
     detectMime,
+    clampRange,
     sampleIndices,
     probeAnimatedFile,
     extractFrames

@@ -16,15 +16,15 @@
   <link rel="icon" href="../assets/mark.webp" type="image/webp">
   <link rel="canonical" href="https://dadealbit.xyz/image-to-formula/">
   <script src="../assets/site-tone.js?v=2"></script>
-  <link rel="stylesheet" href="../assets/site.css?v=27">
-  <link rel="stylesheet" href="./style.css?v=4">
+  <link rel="stylesheet" href="../assets/site.css?v=28">
+  <link rel="stylesheet" href="./style.css?v=5">
   <script src="./vendor/katex/katex.min.js" defer></script>
   <script src="./vendor/svgpath.js" defer></script>
   <script src="./vector.js?v=3" defer></script>
   <script src="./editor-handoff.js?v=2" defer></script>
   <script src="./trace-cleanup.js?v=2" defer></script>
-  <script src="./animation.js?v=1" defer></script>
-  <script src="./app.js?v=9" defer></script>
+  <script src="./animation.js?v=2" defer></script>
+  <script src="./app.js?v=10" defer></script>
 </head>
 <body class="art-page">
   <a class="skip-link" href="#main">跳到工作台</a>
@@ -139,6 +139,20 @@
             <label for="anim-frames">采样帧数 <output id="anim-frames-setting" for="anim-frames">12 帧</output></label>
             <input id="anim-frames" type="range" min="2" max="36" step="1" value="12">
           </div>
+          <div class="art-field art-field-range" id="anim-range-field" hidden>
+            <label>截取帧范围 <output id="anim-range-setting">1–12 帧</output></label>
+            <div class="art-range-inputs">
+              <label class="art-range-item" for="anim-start">
+                <span>起</span>
+                <input id="anim-start" type="number" min="1" max="12" step="1" value="1">
+              </label>
+              <span class="art-range-sep" aria-hidden="true">–</span>
+              <label class="art-range-item" for="anim-end">
+                <span>止</span>
+                <input id="anim-end" type="number" min="2" max="12" step="1" value="12">
+              </label>
+            </div>
+          </div>
           <div class="art-field art-field-select" id="anim-load-field" hidden>
             <label for="anim-load">单帧精细度</label>
             <select id="anim-load" class="art-select">
@@ -185,6 +199,7 @@
         <a class="button art-button" href="https://microsoftedge.microsoft.com/addons/detail/jcgmcflilmpcgjbnnachbjioadmnmidc" target="_blank" rel="noopener noreferrer">Edge 商店安装拓展</a>
         <a class="button art-button" href="https://www.desmos.com/calculator?lang=zh-CN" target="_blank" rel="noopener noreferrer">打开 Desmos</a>
         <button class="art-button" id="export-svg" type="button" disabled>导出 SVG</button>
+        <button class="art-button" id="copy-desmos-script" type="button" disabled>复制 Desmos 脚本</button>
         <button class="art-button" id="export-json" type="button" disabled>导出 Desmos JSON</button>
         <button class="art-button art-primary" id="insert-artwork" type="button" disabled>插入编辑器</button>
       </div>

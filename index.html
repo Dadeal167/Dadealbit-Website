@@ -32,7 +32,7 @@
   }
   </script>
   <script src="./assets/site-tone.js?v=2"></script>
-  <link rel="stylesheet" href="./assets/site.css?v=27">
+  <link rel="stylesheet" href="./assets/site.css?v=28">
   <link rel="stylesheet" href="./assets/account.css?v=9">
   <link rel="stylesheet" href="./assets/eye-tracker.css">
   <link rel="stylesheet" href="./assets/editor-peel.css?v=2">
@@ -249,8 +249,8 @@
         <p class="body-3">在 Word 里一层层点公式框太折磨，配一整套本地 TeX 环境又太重。在这里，点符号、敲 LaTeX 或直接打中文，所见即所得实时排好。</p>
         <dl class="detail-list">
           <div>
-            <dt class="title-3">说中文出 LaTeX，写完顺手查低级笔误</dt>
-            <dd class="body-3">记不住积分或求和语法？在公式框输入「从 0 到 1 对 x 平方积分」即可直接生成。长推导里不小心把 <span class="inline-math" data-latex="(x+1)^2">(x+1)²</span> 展开成 <span class="inline-math" data-latex="x^2+x+1">x²+x+1</span> 时，编辑器会自动标出核对提示。</dd>
+            <dt class="title-3">说中文、贴截图出 LaTeX，写完顺手查笔误</dt>
+            <dd class="body-3">记不住积分或求和语法？在公式框输入「从 0 到 1 对 x 平方积分」即可转写，或直接粘贴教材/论文截图 OCR 识别成 LaTeX；长推导里不小心把 <span class="inline-math" data-latex="(x+1)^2">(x+1)²</span> 展开成 <span class="inline-math" data-latex="x^2+x+1">x²+x+1</span> 时会自动标出核对提示。</dd>
           </div>
           <div>
             <dt class="title-3">单击就地改，导入旧稿自动修坏公式</dt>
@@ -264,7 +264,7 @@
       </div>
       <figure class="detail-media" data-edge-glow>
         <img src="./assets/editor-formula.webp" alt="公式编辑器左侧输入 LaTeX，右侧显示求和公式的排版预览" width="1560" height="1080" loading="lazy" decoding="async">
-        <figcaption class="caption-2">符号面板、中文转写与 LaTeX 实时预览</figcaption>
+        <figcaption class="caption-2">符号面板、中文转写、截图识别与实时预览</figcaption>
       </figure>
     </section>
 
@@ -308,7 +308,7 @@
         </div>
         <div data-edge-glow>
           <dt class="title-3">告别截图：正文直接嵌交互函数图</dt>
-          <dd class="body-3">从「插入 → 交互函数图」把动态坐标图放进文章。拖动参数滑块实时看曲线开口与顶点变化，导出单个离线 HTML 发给别人照样能拖滑块看。</dd>
+          <dd class="body-3">从「插入 → 交互函数图」把动态坐标图放进文章，浅色与深色模式自适应配色；拖动参数滑块实时看曲线变化，导出单个离线 HTML 发给别人照样能拖滑块看。</dd>
         </div>
         <div data-edge-glow>
           <dt class="title-3">按 Ctrl+K 一秒找文档、跳章节、调命令</dt>
@@ -316,11 +316,11 @@
         </div>
         <div data-edge-glow>
           <dt class="title-3">推导卡壳，把选区直接发给 AI 助手</dt>
-          <dd class="body-3">支持左右分屏对照资料写稿；填上自己的模型接口后，划选一段文字或推导即可送入右侧 AI 助手润色、查漏或写摘要，不破坏原有公式格式。</dd>
+          <dd class="body-3">支持左右分屏对照资料写稿；填上自己的模型接口后，划选一段文字或推导送入右侧 AI 助手润色查漏，支持一键全部接受并单步撤销，不破坏原有公式格式。</dd>
         </div>
         <div data-edge-glow>
           <dt class="title-3">Desmos 玩家神器：静图与动图直接转方程</dt>
-          <dd class="body-3">打开「图片转公式」工作台，既能给静态图框选局部细节精细重描，也能把动态 WebP / GIF 自动解帧生成带变量 k 滑块的 Desmos 动画公式。</dd>
+          <dd class="body-3">支持静态图局部精细重描与 WebP / GIF 动图截取帧范围生成带变量 k 滑块的动画公式，还可一键复制 Desmos 导入脚本。 <a href="./image-to-formula/index.html">打开图片转公式工作台 →</a></dd>
         </div>
       </dl>
     </section>
@@ -370,9 +370,9 @@
           <li data-edge-glow>
             <h3 class="title-2">点开就写，或带走单文件离线版</h3>
             <p class="body-3">点「打开在线编辑器」立刻使用；断网环境或习惯完全本地运行，直接下载单文件离线版 ZIP，解压后双击 HTML 用 Edge / Chrome 打开即可。</p>
-            <a class="title-4" data-editor-download-mirror href="./editor/releases/1.4.0-6ea6f25f530e/Dadealbit-Markdown-Editor-v1.4.0.zip" download>官网下载离线版 ZIP</a>
+            <a class="title-4" data-editor-download-mirror href="./editor/releases/1.4.1-c195b1f372ef/Dadealbit-Markdown-Editor-v1.4.1.zip" download>官网下载离线版 ZIP</a>
             <div>
-              <a class="caption-2" data-editor-download href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/releases/download/v1.4.0/Dadealbit-Markdown-Editor-v1.4.0.html">GitHub 备用下载（HTML）</a>
+              <a class="caption-2" data-editor-download href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/releases/download/v1.4.1/Dadealbit-Markdown-Editor-v1.4.1.html">GitHub 备用下载（HTML）</a>
             </div>
           </li>
           <li data-edge-glow>
@@ -434,7 +434,7 @@
         <span class="peel-editor-action">
           <a href="./editor/index.html" data-open-editor data-editor-peel><span>打开在线编辑器</span></a>
         </span>
-        <a class="button button-md secondary" data-editor-download-mirror href="./editor/releases/1.4.0-6ea6f25f530e/Dadealbit-Markdown-Editor-v1.4.0.zip" download>
+        <a class="button button-md secondary" data-editor-download-mirror href="./editor/releases/1.4.1-c195b1f372ef/Dadealbit-Markdown-Editor-v1.4.1.zip" download>
           <img class="ui-icon" src="./assets/icons/download.svg" width="20" height="20" alt="">官网下载离线版
         </a>
         <span data-lab-download>
