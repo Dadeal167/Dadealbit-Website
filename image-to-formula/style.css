@@ -224,3 +224,55 @@
 @media (max-width: 760px) {
   .art-anim-meta { margin-inline-start: 0; white-space: normal; width: 100%; }
 }
+
+[data-artwork-embed] #art-theme { display: none; }
+:root[data-theme="dark"] {
+  --line: #2a3248;
+  --muted: #9ba7c6;
+  --accent: #8c6eff;
+  --accent-hover: #a088ff;
+  color: #e9eef8;
+  color-scheme: dark;
+}
+:root[data-theme="dark"] body.art-page {
+  background: #111420;
+  color: #e9eef8;
+  --art-panel: #191e2e;
+  --art-tint: #22293e;
+  --art-ink: #e9eef8;
+}
+[data-theme="dark"] .art-button,
+[data-theme="dark"] .art-modes button,
+[data-theme="dark"] .art-zoom button,
+[data-theme="dark"] .art-shape-index input,
+[data-theme="dark"] .art-anim-scrubber output,
+[data-theme="dark"] .art-anim-speed select,
+[data-theme="dark"] .art-select,
+[data-theme="dark"] .art-range-item input[type="number"],
+[data-theme="dark"] .art-drop-hint,
+[data-theme="dark"] .art-stage-message {
+  background: #20273b;
+  border-color: #2f3a56;
+  color: #e9eef8;
+}
+[data-theme="dark"] .art-button:hover:enabled,
+[data-theme="dark"] .art-zoom button:hover:enabled { background: #2a334d; }
+[data-theme="dark"] .art-button.art-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="dark"] .art-button.art-primary:hover:enabled { background: var(--accent-hover); }
+[data-theme="dark"] .art-modes button { background: transparent; border-color: transparent; }
+[data-theme="dark"] .art-modes button[aria-pressed="true"] { background: #273049; border-color: #3a476a; color: #c4b5fd; }
+[data-theme="dark"] .art-region[aria-pressed="true"] { border-color: #5b4b9c; background: #292446; }
+[data-theme="dark"] .art-swatch { border-color: rgba(255, 255, 255, .25); }
+[data-theme="dark"] .art-source {
+  background-color: #141926;
+  background-image: conic-gradient(#1f2639 25%, transparent 0 50%, #1f2639 0 75%, transparent 0);
+}
+[data-theme="dark"] .art-result {
+  background-color: #141926;
+  background-image: linear-gradient(#232b40 1px, transparent 1px), linear-gradient(90deg, #232b40 1px, transparent 1px);
+}
+[data-theme="dark"] .art-drop-hint { background: #1c2235f5; }
+[data-theme="dark"] .art-status[data-error="true"] { color: #ff859d; }
+[data-theme="dark"] .art-field output { color: #c4b5fd; }
+[data-theme="dark"] .art-anim-scrubber output { color: #c4b5fd; }
+[data-theme="dark"] .art-formula-display { color: #c4b5fd; }

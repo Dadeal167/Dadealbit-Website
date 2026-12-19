@@ -1099,24 +1099,86 @@ fileInput.addEventListener('change', () => {
 });
 
 const dropTarget = byId('drop-target');
-dropTarget.addEventListener('dragover', event => {
-  if (!event.dataTransfer.types.includes('Files')) return;
+let windowDragDepth = 0;
+window.addEventListener('dragenter', event => {
+  if (!event.dataTransfer?.types?.includes('Files')) return;
+  windowDragDepth++;
+  dropTarget.dataset.dropping = 'true';
+});
+window.addEventListener('dragover', event => {
+  if (!event.dataTransfer?.types?.includes('Files')) return;
   event.preventDefault();
   event.dataTransfer.dropEffect = 'copy';
   dropTarget.dataset.dropping = 'true';
 });
-dropTarget.addEventListener('dragleave', event => {
-  if (!dropTarget.contains(event.relatedTarget)) delete dropTarget.dataset.dropping;
+window.addEventListener('dragleave', event => {
+  if (windowDragDepth <= 0) return;
+  windowDragDepth--;
+  if (windowDragDepth <= 0 || event.relatedTarget === null) {
+    windowDragDepth = 0;
+    delete dropTarget.dataset.dropping;
+  }
 });
-dropTarget.addEventListener('drop', event => {
-  event.preventDefault();
+window.addEventListener('drop', event => {
+  windowDragDepth = 0;
   delete dropTarget.dataset.dropping;
-  loadFile(event.dataTransfer.files[0]);
+  const file = event.dataTransfer?.files?.[0];
+  if (!file) return;
+  event.preventDefault();
+  loadFile(file);
+});
+
+function isTextInputTarget(target) {
+  if (!(target instanceof Element)) return false;
+  if (target.isContentEditable) return true;
+  if (target.tagName === 'TEXTAREA') return true;
+  if (target.tagName === 'INPUT') {
+    const type = (target.getAttribute('type') || 'text').toLowerCase();
+    return !['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file'].includes(type);
+  }
+  return false;
+}
+
+window.addEventListener('paste', event => {
+  if (isTextInputTarget(event.target)) return;
+  const dt = event.clipboardData;
+  if (!dt) return;
+  let file = null;
+  for (const item of Array.from(dt.items || [])) {
+    if (item.kind === 'file' && item.type.startsWith('image/')) {
+      file = item.getAsFile();
+      if (file) break;
+    }
+  }
+  if (!file) {
+    file = Array.from(dt.files || []).find(f => f.type.startsWith('image/')) || null;
+  }
+  if (!file) return;
+  event.preventDefault();
+  const named = file.name ? file : new File([file], '剪贴板图片.png', { type: file.type || 'image/png' });
+  loadFile(named);
 });
 
 function loadExample() {
   loadVersion++;
   useSource(exampleImage(), '土星 · 内置示例');
+}
+
+const artThemeButton = byId('art-theme');
+if (artThemeButton) {
+  const syncArtTheme = (dark, persist = false) => {
+    if (dark) document.documentElement.dataset.theme = 'dark';
+    else delete document.documentElement.dataset.theme;
+    artThemeButton.setAttribute('aria-pressed', String(dark));
+    artThemeButton.textContent = dark ? '浅色' : '深色';
+    if (persist && !artworkEmbedded) {
+      try { localStorage.setItem('dadealbit-tool-theme', dark ? 'dark' : 'light'); } catch { /* 禁用存储时忽略 */ }
+    }
+  };
+  syncArtTheme(document.documentElement.dataset.theme === 'dark', false);
+  artThemeButton.addEventListener('click', () => {
+    syncArtTheme(document.documentElement.dataset.theme !== 'dark', true);
+  });
 }
 
 byId('example').addEventListener('click', loadExample);

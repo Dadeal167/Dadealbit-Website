@@ -2,7 +2,7 @@ import katex from 'katex'
 import { closestParameter, distance, format, geometryFor, intersections, round, shapeAnchors } from './geometry.mjs'
 import { latexForPreview } from './latex.mjs'
 import { compileEquation, compileExpression, parsePlotInput } from './math.mjs'
-import { captureStep, clamp, defaults, freshView, hitTest, maxScale, minScale, paintScene, screenShape, toScreen, toWorld } from './drawing.mjs'
+import { captureStep, clamp, defaults, freshView, hitTest, maxScale, minScale, paintScene, sceneToSvg, screenShape, toScreen, toWorld } from './drawing.mjs'
 import { groups, objectName, tools } from './tools.mjs'
 
 const $ = (selector) => document.querySelector(selector)
@@ -21,6 +21,33 @@ const expressionError = $('#expression-error')
 const storageKey = 'dadealbit-geometry-v2'
 const previousKey = 'dadealbit-coordinate-plot-v1'
 const embedded = window.parent !== window && new URLSearchParams(window.location.search).get('embed') === '1'
+const themeParam = new URLSearchParams(window.location.search).get('theme')
+const themeStorageKey = 'dadealbit-tool-theme'
+const themeButton = $('#plot-theme')
+const isDarkTheme = () => document.documentElement.dataset.theme === 'dark'
+
+function effectiveOptions(base) {
+  if (!isDarkTheme() || base.background !== defaults.background) return base
+  return {
+    ...base,
+    background: '#131822',
+    gridColor: base.gridColor === defaults.gridColor ? '#253147' : base.gridColor,
+    axesColor: base.axesColor === defaults.axesColor ? '#8ba1c7' : base.axesColor,
+  }
+}
+
+function applyTheme(dark, persist = false) {
+  if (dark) document.documentElement.dataset.theme = 'dark'
+  else delete document.documentElement.dataset.theme
+  if (themeButton) {
+    themeButton.setAttribute('aria-pressed', String(dark))
+    themeButton.textContent = dark ? '浅色' : '深色'
+  }
+  if (persist && !embedded) {
+    try { localStorage.setItem(themeStorageKey, dark ? 'dark' : 'light') } catch { /* 禁用存储时忽略 */ }
+  }
+  draw()
+}
 const plotOrigin = window.location.origin
 const maxStateBytes = 256 * 1024
 const maxPreviewLength = 6 * 1024 * 1024
@@ -200,7 +227,7 @@ function draw() {
     const shape = resolveShape(entry.id)
     return shape?.type === 'point' ? [shape.position] : []
   })
-  paintScene(ctx, size, view, options, [...renderables, ...draftRenderables()], selected, preview)
+  paintScene(ctx, size, view, effectiveOptions(options), [...renderables, ...draftRenderables()], selected, preview)
 }
 
 function refreshGuide() {
@@ -325,6 +352,8 @@ function refreshList() {
     return item
   }))
   $('#plot-empty').hidden = Boolean(objects.length)
+  const presetsBox = $('#plot-presets')
+  if (presetsBox) presetsBox.hidden = Boolean(objects.length)
 }
 
 function focusObject(id) {
@@ -722,6 +751,63 @@ for (const button of document.querySelectorAll('[data-latex-template]')) {
   })
 }
 
+const plotPresets = {
+  sine: {
+    label: '参数正弦波',
+    expressions: ['y = a * sin(b * x)'],
+    params: { a: 2, b: 1 },
+  },
+  parabola: {
+    label: '抛物线与直线',
+    expressions: ['y = a * x^2 - 2', 'y = x + 1'],
+    params: { a: 1 },
+  },
+  ellipse: {
+    label: '椭圆方程',
+    expressions: ['x^2/a^2 + y^2/b^2 = 1'],
+    params: { a: 3, b: 2 },
+  },
+  heart: {
+    label: '心形曲线',
+    expressions: ['(x^2 + y^2 - 1)^3 - x^2 * y^3 = 0'],
+    view: { x: 0, y: 0.15, span: 4.2 },
+  },
+}
+
+function applyPreset(key) {
+  const preset = plotPresets[key]
+  if (!preset) return
+  expressionError.hidden = true
+  const before = snapshot()
+  for (const expr of preset.expressions) {
+    const { kind, name, defaults: parameters = {}, ...fields } = parsePlotInput(expr, values())
+    for (const [param, defaultValue] of Object.entries(parameters)) {
+      if (!objects.some((object) => object.name === param)) {
+        const initialValue = preset.params && Object.prototype.hasOwnProperty.call(preset.params, param)
+          ? preset.params[param] : defaultValue
+        objects.push(newObject('parameter', { value: initialValue }, param))
+      }
+    }
+    const object = newObject(kind, fields, name)
+    objects.push(object)
+    selected = object.id
+  }
+  if (preset.view && size.w > 0 && size.h > 0) {
+    const s = clamp(Math.min(size.w, size.h) / preset.view.span, minScale, maxScale)
+    view = { x: preset.view.x, y: preset.view.y, sx: s, sy: s }
+  } else {
+    view = freshView(size.w)
+  }
+  record(before)
+  refresh()
+  updateRanges()
+  notify(`已载入示例「${preset.label}」，可拖动滑块或继续添加图形。`)
+}
+
+for (const presetBtn of document.querySelectorAll('[data-plot-preset]')) {
+  presetBtn.addEventListener('click', () => applyPreset(presetBtn.dataset.plotPreset))
+}
+
 function showCoordinates() {
   coordinates.hidden = !options.cursor || !cursor
   if (!coordinates.hidden) coordinates.value = `x ${format(cursor.x)}　y ${format(cursor.y)}`
@@ -831,6 +917,11 @@ document.addEventListener('keydown', (event) => {
     else if (embedded && !gesture) window.parent.postMessage({ type: 'dadealbit:plot:cancel' }, plotOrigin)
   }
   if (event.target instanceof Element && event.target.matches('input, textarea, select, [contenteditable]')) return
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && (event.key === 'Delete' || event.key === 'Backspace') && selected !== null) {
+    event.preventDefault()
+    deleteObject(selected)
+    return
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault()
     if (event.shiftKey) restore(future, past, '已重做。')
@@ -856,17 +947,17 @@ $('#zoom-out').addEventListener('click', () => zoom(.8))
 $('#fit-view').addEventListener('click', fitView)
 $('#reset-view').addEventListener('click', resetView)
 
-function cleanPlotCanvas(ratio) {
+function cleanPlotCanvas(ratio, useDisplayTheme = false) {
   const target = document.createElement('canvas')
   target.width = Math.round(size.w * ratio)
   target.height = Math.round(size.h * ratio)
-  paintScene(target.getContext('2d'), { ...size, ratio }, view, options, renderables, null)
+  paintScene(target.getContext('2d'), { ...size, ratio }, view, useDisplayTheme ? effectiveOptions(options) : options, renderables, null)
   return target
 }
 
 $('#export-png').addEventListener('click', () => {
   draw()
-  const target = cleanPlotCanvas(2)
+  const target = cleanPlotCanvas(2, true)
   target.toBlob((blob) => {
     if (!blob) { notify('无法导出 PNG，请重试。'); return }
     const url = URL.createObjectURL(blob)
@@ -878,6 +969,101 @@ $('#export-png').addEventListener('click', () => {
     notify('已生成 PNG。')
   }, 'image/png')
 })
+
+const copyPngButton = $('#copy-png')
+let copyPngTimer = 0
+if (copyPngButton) {
+  copyPngButton.addEventListener('click', () => {
+    draw()
+    const target = cleanPlotCanvas(2, true)
+    target.toBlob(async (blob) => {
+      if (!blob) { notify('无法生成图片，请重试。'); return }
+      try {
+        if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+          throw new Error('unsupported')
+        }
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+        copyPngButton.textContent = '已复制 ✓'
+        clearTimeout(copyPngTimer)
+        copyPngTimer = setTimeout(() => { copyPngButton.textContent = '复制图片' }, 1600)
+        notify('已复制高清 PNG 到剪贴板，可直接粘贴。')
+      } catch {
+        notify('当前环境不支持直接复制图片，请点击「导出 PNG」保存。')
+      }
+    }, 'image/png')
+  })
+}
+
+$('#export-svg')?.addEventListener('click', () => {
+  if (!view) return
+  draw()
+  const svg = sceneToSvg(size, view, effectiveOptions(options), renderables, ctx)
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'Dadealbit-坐标绘图.svg'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  notify('已导出高清矢量 SVG。')
+})
+
+function encodeBase64Url(text) {
+  const bytes = stateEncoder.encode(text)
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
+}
+
+function decodeBase64Url(value) {
+  const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4)
+  const binary = atob(padded)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return new TextDecoder().decode(bytes)
+}
+
+function copyTextFallback(text) {
+  const area = document.createElement('textarea')
+  area.value = text
+  area.style.cssText = 'position:fixed;left:-9999px;top:0'
+  document.body.append(area)
+  try {
+    area.select()
+    return document.execCommand('copy')
+  } catch { return false } finally { area.remove() }
+}
+
+$('#share-plot')?.addEventListener('click', async () => {
+  if (!view) return
+  const compactOptions = {}
+  for (const key of Object.keys(defaults)) {
+    if (options[key] !== defaults[key]) compactOptions[key] = options[key]
+  }
+  const payload = { version: 1, objects, options: compactOptions, view }
+  const json = JSON.stringify(payload)
+  if (json.length > 16384) {
+    notify('当前图形对象较多，链接超出长度上限，请导出 SVG 或 PNG 分享。')
+    return
+  }
+  const shareUrl = new URL(window.location.href)
+  shareUrl.hash = 'plot=' + encodeBase64Url(json)
+  try { history.replaceState(null, '', shareUrl) } catch { /* 忽略受限历史写入 */ }
+  try {
+    await navigator.clipboard.writeText(shareUrl.href)
+  } catch {
+    if (!copyTextFallback(shareUrl.href)) {
+      notify('已更新地址栏链接，请手动复制浏览器网址分享。')
+      return
+    }
+  }
+  notify('已复制分享链接！发给对方打开即可直接查看并拖动滑块。')
+})
+
+if (themeButton) {
+  themeButton.addEventListener('click', () => applyTheme(!isDarkTheme(), true))
+}
 
 const objectFields = new Set(['id', 'kind', 'name', 'color', 'hidden', 'label', 'x', 'y', 'refs',
   'value', 'interval', 'points', 'text', 'source', 'formula'])
@@ -1026,7 +1212,43 @@ new ResizeObserver(() => {
   if (embeddedReady) savePlotButton.disabled = false
 }).observe(canvas)
 
+function loadSharedHash() {
+  if (embedded) return false
+  const match = /^#plot=([A-Za-z0-9_-]+)$/.exec(window.location.hash)
+  if (!match) return false
+  try {
+    const raw = JSON.parse(decodeBase64Url(match[1]))
+    const candidate = {
+      ...raw,
+      options: { ...defaults, ...(raw?.options && typeof raw.options === 'object' ? raw.options : {}) },
+    }
+    const valid = validatePlotState(candidate)
+    if (!valid) return false
+    objects = valid.objects
+    options = valid.options
+    initialView = valid.view
+    nextId = Math.max(0, ...objects.map(({ id }) => id)) + 1
+    notify('已从分享链接载入图形。')
+    return true
+  } catch {
+    return false
+  }
+}
+
+{
+  let initialDark = false
+  if (themeParam === 'dark' || themeParam === 'light') {
+    initialDark = themeParam === 'dark'
+  } else {
+    let savedTheme = null
+    try { savedTheme = localStorage.getItem(themeStorageKey) } catch { /* 忽略 */ }
+    initialDark = savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
+  }
+  applyTheme(initialDark, false)
+}
+
 window.addEventListener('pagehide', save)
+loadSharedHash()
 recompute()
 selectTool('select')
 refreshList()
@@ -1037,6 +1259,10 @@ if (embedded) {
   $('.plot-identity .brand').hidden = true
   $('.plot-editor').hidden = true
   $('#export-png').hidden = true
+  if ($('#copy-png')) $('#copy-png').hidden = true
+  if ($('#export-svg')) $('#export-svg').hidden = true
+  if ($('#share-plot')) $('#share-plot').hidden = true
+  if (themeButton) themeButton.hidden = true
   savePlotButton.hidden = false
   savePlotButton.addEventListener('click', saveEmbeddedPlot)
   window.addEventListener('message', initializeEmbeddedPlot)

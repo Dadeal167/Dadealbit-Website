@@ -253,8 +253,8 @@
             <dd class="body-3">记不住积分或求和语法？在公式框输入「从 0 到 1 对 x 平方积分」即可转写，或直接粘贴教材/论文截图 OCR 识别成 LaTeX；长推导里不小心把 <span class="inline-math" data-latex="(x+1)^2">(x+1)²</span> 展开成 <span class="inline-math" data-latex="x^2+x+1">x²+x+1</span> 时会自动标出核对提示。</dd>
           </div>
           <div>
-            <dt class="title-3">单击就地改，导入旧稿自动修坏公式</dt>
-            <dd class="body-3">点一下正文里的公式就能就地微调或切换行内 / 行间，不必反复弹窗打断思路；从别处导入的老 Markdown 里常见的公式语法报错，也会尝试一键修复。</dd>
+            <dt class="title-3">AI 对话直接贴、单击就地改，旧稿自动修坏公式</dt>
+            <dd class="body-3">从 ChatGPT、DeepSeek 或 Kimi 直接复制的 <code>\(...\)</code> / <code>\[...\]</code> 公式贴进来自动转成原生公式节点；单击公式可就地编辑或一键复制源码，搜索替换支持区分大小写（<code>Aa</code>）并可选批量替换公式内符号。</dd>
           </div>
           <div>
             <dt class="title-3">长报告与技术长文不怕编号乱套</dt>
@@ -308,7 +308,7 @@
         </div>
         <div data-edge-glow>
           <dt class="title-3">告别截图：正文直接嵌交互函数图</dt>
-          <dd class="body-3">从「插入 → 交互函数图」把动态坐标图放进文章，浅色与深色模式自适应配色；拖动参数滑块实时看曲线变化，导出单个离线 HTML 发给别人照样能拖滑块看。</dd>
+          <dd class="body-3">从「插入 → 交互函数图」把动态坐标图放进文章，浅色与深色模式自适应配色；独立坐标绘图页自带一键示例模板，支持导出高清矢量 SVG 与复制分享链接。</dd>
         </div>
         <div data-edge-glow>
           <dt class="title-3">按 Ctrl+K 一秒找文档、跳章节、调命令</dt>
@@ -320,7 +320,7 @@
         </div>
         <div data-edge-glow>
           <dt class="title-3">Desmos 玩家神器：静图与动图直接转方程</dt>
-          <dd class="body-3">支持静态图局部精细重描与 WebP / GIF 动图截取帧范围生成带变量 k 滑块的动画公式，还可一键复制 Desmos 导入脚本。 <a href="./image-to-formula/index.html">打开图片转公式工作台 →</a></dd>
+          <dd class="body-3">支持直接 Ctrl+V 粘贴截图、静态图局部精细重描、深色模式，以及 WebP / GIF 动图截取帧范围生成带变量 k 滑块的动画公式与 Desmos 导入脚本。 <a href="./image-to-formula/index.html">打开图片转公式工作台 →</a></dd>
         </div>
       </dl>
     </section>
@@ -336,11 +336,11 @@
         <dl class="detail-list">
           <div>
             <dt class="title-3">Word 可编辑公式、白底 PDF 与高清长图</dt>
-            <dd class="body-3">交课程作业和实验报告直接导 Word（原生公式可再编辑）或白底打印 PDF，可自定义纸张与页边距；发朋友圈、群聊或小红书可一键导出高清知识长图。</dd>
+            <dd class="body-3">交课程作业和实验报告直接导 Word（原生公式可再编辑）或白底打印 PDF，正文图片支持双击灯箱看原图与 40%–100% 宽度档位；发朋友圈或群聊可一键复制高清长图 / 3:4 知识卡片，免存文件直接粘贴。</dd>
           </div>
           <div>
             <dt class="title-3">纯正 Markdown 与素材 ZIP，绝不锁死数据</dt>
-            <dd class="body-3">随时下载标准 .md 原稿，用任何文本工具都能打开；带大量配图和 GIF 的长文可一键打包 ZIP，换设备迁移零丢图。</dd>
+            <dd class="body-3">把本地 .md 文件直接拖进窗口即可在新标签页打开，代码块右上角支持一键复制；带大量配图和 GIF 的长文可一键打包 ZIP，换设备迁移零丢图。</dd>
           </div>
         </dl>
       </div>
@@ -353,10 +353,10 @@
     <aside class="shell publishing-note" aria-labelledby="zhihu-title" data-reveal data-edge-glow>
       <h2 class="heading-5" id="zhihu-title">终结知乎与公众号「粘过去公式就炸」</h2>
       <div class="publishing-note-body">
-        <p class="body-3">知乎写公式改来改去太痛苦、旧回答想转存 Markdown 却没法导？在这里，贴个知乎文章或回答链接就能反导入编辑器继续改；写好的长文既可零安装一键复制到公众号或知乎写作页（公式、表格、高亮底色完整保留），装上「Dadealbit Markdown编辑器专用拓展（v2.2.2）」还能直接写入知乎草稿箱，并自带一键把静态图和 WebP / GIF 动图送入 Desmos 播放的方程描图插件。</p>
+        <p class="body-3">知乎写公式改来改去太痛苦、旧回答想转存 Markdown 却没法导？在这里，贴个知乎文章或回答链接就能反导入编辑器继续改；写好的长文既可零安装一键复制到公众号或知乎写作页（公式、表格、高亮底色完整保留），装上「Dadealbit Markdown编辑器专用拓展（v2.2.3）」还能直接写入知乎草稿箱，并自带一键把静态图和 WebP / GIF 动图送入 Desmos 播放的方程描图插件。</p>
         <div class="publishing-note-links">
           <a class="title-4" href="https://microsoftedge.microsoft.com/addons/detail/jcgmcflilmpcgjbnnachbjioadmnmidc" target="_blank" rel="noopener noreferrer">前往 Edge 商店一键安装「Dadealbit Markdown编辑器专用拓展」</a>
-          <a class="caption-2" href="./downloads/Dadealbit-Browser-Extension-v2.2.2.zip" download>Chrome / 离线 ZIP 下载（v2.2.2）</a>
+          <a class="caption-2" href="./downloads/Dadealbit-Browser-Extension-v2.2.3.zip" download>Chrome / 离线 ZIP 下载（v2.2.3）</a>
           <a class="caption-2" href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/issues/new/choose" target="_blank" rel="noopener noreferrer">使用反馈与建议</a>
         </div>
       </div>
@@ -370,9 +370,9 @@
           <li data-edge-glow>
             <h3 class="title-2">点开就写，或带走单文件离线版</h3>
             <p class="body-3">点「打开在线编辑器」立刻使用；断网环境或习惯完全本地运行，直接下载单文件离线版 ZIP，解压后双击 HTML 用 Edge / Chrome 打开即可。</p>
-            <a class="title-4" data-editor-download-mirror href="./editor/releases/1.4.1-c195b1f372ef/Dadealbit-Markdown-Editor-v1.4.1.zip" download>官网下载离线版 ZIP</a>
+            <a class="title-4" data-editor-download-mirror href="./editor/releases/1.4.2-ca12ddeeed27/Dadealbit-Markdown-Editor-v1.4.2.zip" download>官网下载离线版 ZIP</a>
             <div>
-              <a class="caption-2" data-editor-download href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/releases/download/v1.4.1/Dadealbit-Markdown-Editor-v1.4.1.html">GitHub 备用下载（HTML）</a>
+              <a class="caption-2" data-editor-download href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/releases/download/v1.4.2/Dadealbit-Markdown-Editor-v1.4.2.html">GitHub 备用下载（HTML）</a>
             </div>
           </li>
           <li data-edge-glow>
@@ -434,7 +434,7 @@
         <span class="peel-editor-action">
           <a href="./editor/index.html" data-open-editor data-editor-peel><span>打开在线编辑器</span></a>
         </span>
-        <a class="button button-md secondary" data-editor-download-mirror href="./editor/releases/1.4.1-c195b1f372ef/Dadealbit-Markdown-Editor-v1.4.1.zip" download>
+        <a class="button button-md secondary" data-editor-download-mirror href="./editor/releases/1.4.2-ca12ddeeed27/Dadealbit-Markdown-Editor-v1.4.2.zip" download>
           <img class="ui-icon" src="./assets/icons/download.svg" width="20" height="20" alt="">官网下载离线版
         </a>
         <span data-lab-download>

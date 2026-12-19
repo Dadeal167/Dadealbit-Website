@@ -347,6 +347,118 @@ export function paintScene(ctx, size, view, options, renderables, selected, pend
   }
 }
 
+const xmlEscape = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const fmt = (n) => Number.isFinite(n) ? String(Math.round(n * 100) / 100) : '0'
+
+export function sceneToSvg(size, view, options, renderables, measureCtx) {
+  const elements = []
+  let pathCommands = []
+  let circleCandidate = null
+  const state = {
+    fillStyle: '#000',
+    strokeStyle: '#000',
+    lineWidth: 1,
+    lineCap: 'butt',
+    lineJoin: 'miter',
+    globalAlpha: 1,
+    font: '12px system-ui, sans-serif',
+    dash: [],
+  }
+  const fontAttrs = () => {
+    const match = /^(?:(\d+)\s+)?(\d+(?:\.\d+)?)px\s+(.+)$/.exec(state.font)
+    const weight = match?.[1] ? ` font-weight="${match[1]}"` : ''
+    const px = match?.[2] ?? '12'
+    return `font-family="system-ui, -apple-system, sans-serif" font-size="${px}"${weight}`
+  }
+  const alphaAttr = (kind) => state.globalAlpha < 0.999 ? ` ${kind}-opacity="${fmt(state.globalAlpha)}"` : ''
+  const dashAttr = () => state.dash.length ? ` stroke-dasharray="${state.dash.join(' ')}"` : ''
+
+  const svgCtx = {
+    get fillStyle() { return state.fillStyle },
+    set fillStyle(v) { state.fillStyle = String(v) },
+    get strokeStyle() { return state.strokeStyle },
+    set strokeStyle(v) { state.strokeStyle = String(v) },
+    get lineWidth() { return state.lineWidth },
+    set lineWidth(v) { state.lineWidth = Number(v) },
+    get lineCap() { return state.lineCap },
+    set lineCap(v) { state.lineCap = String(v) },
+    get lineJoin() { return state.lineJoin },
+    set lineJoin(v) { state.lineJoin = String(v) },
+    get globalAlpha() { return state.globalAlpha },
+    set globalAlpha(v) { state.globalAlpha = Number(v) },
+    get font() { return state.font },
+    set font(v) { state.font = String(v); if (measureCtx) measureCtx.font = state.font },
+    setTransform() {},
+    setLineDash(list) { state.dash = Array.isArray(list) ? list.slice() : [] },
+    measureText(text) {
+      if (measureCtx) { measureCtx.font = state.font; return measureCtx.measureText(text) }
+      return { width: String(text).length * 7.5 }
+    },
+    fillRect(x, y, w, h) {
+      elements.push(`  <rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(w)}" height="${fmt(h)}" fill="${xmlEscape(state.fillStyle)}"${alphaAttr('fill')}/>`)
+    },
+    beginPath() {
+      pathCommands = []
+      circleCandidate = null
+    },
+    moveTo(x, y) {
+      circleCandidate = null
+      pathCommands.push(`M${fmt(x)} ${fmt(y)}`)
+    },
+    lineTo(x, y) {
+      circleCandidate = null
+      pathCommands.push(`L${fmt(x)} ${fmt(y)}`)
+    },
+    closePath() {
+      circleCandidate = null
+      pathCommands.push('Z')
+    },
+    arc(cx, cy, r, start, end, ccw = false) {
+      const span = Math.abs(end - start)
+      if (!pathCommands.length && span >= tau - 1e-4) {
+        circleCandidate = { cx, cy, r }
+        pathCommands.push(`M${fmt(cx - r)} ${fmt(cy)}A${fmt(r)} ${fmt(r)} 0 1 0 ${fmt(cx + r)} ${fmt(cy)}A${fmt(r)} ${fmt(r)} 0 1 0 ${fmt(cx - r)} ${fmt(cy)}Z`)
+        return
+      }
+      circleCandidate = null
+      const sx = cx + r * Math.cos(start), sy = cy + r * Math.sin(start)
+      const ex = cx + r * Math.cos(end), ey = cy + r * Math.sin(end)
+      let delta = ccw ? start - end : end - start
+      delta = ((delta % tau) + tau) % tau
+      const largeArc = delta > Math.PI ? 1 : 0
+      const sweep = ccw ? 0 : 1
+      pathCommands.push(`M${fmt(sx)} ${fmt(sy)}A${fmt(r)} ${fmt(r)} 0 ${largeArc} ${sweep} ${fmt(ex)} ${fmt(ey)}`)
+    },
+    stroke() {
+      if (!pathCommands.length) return
+      const common = `fill="none" stroke="${xmlEscape(state.strokeStyle)}" stroke-width="${fmt(state.lineWidth)}" stroke-linecap="${state.lineCap}" stroke-linejoin="${state.lineJoin}"${dashAttr()}${alphaAttr('stroke')}`
+      if (circleCandidate) {
+        elements.push(`  <circle cx="${fmt(circleCandidate.cx)}" cy="${fmt(circleCandidate.cy)}" r="${fmt(circleCandidate.r)}" ${common}/>`)
+      } else {
+        elements.push(`  <path d="${pathCommands.join('')}" ${common}/>`)
+      }
+    },
+    fill() {
+      if (!pathCommands.length) return
+      const common = `fill="${xmlEscape(state.fillStyle)}"${alphaAttr('fill')}`
+      if (circleCandidate) {
+        elements.push(`  <circle cx="${fmt(circleCandidate.cx)}" cy="${fmt(circleCandidate.cy)}" r="${fmt(circleCandidate.r)}" ${common}/>`)
+      } else {
+        elements.push(`  <path d="${pathCommands.join('')}" ${common}/>`)
+      }
+    },
+    strokeText(text, x, y) {
+      elements.push(`  <text x="${fmt(x)}" y="${fmt(y)}" ${fontAttrs()} fill="none" stroke="${xmlEscape(state.strokeStyle)}" stroke-width="${fmt(state.lineWidth)}" stroke-linejoin="round"${alphaAttr('stroke')}>${xmlEscape(text)}</text>`)
+    },
+    fillText(text, x, y) {
+      elements.push(`  <text x="${fmt(x)}" y="${fmt(y)}" ${fontAttrs()} fill="${xmlEscape(state.fillStyle)}"${alphaAttr('fill')}>${xmlEscape(text)}</text>`)
+    },
+  }
+
+  paintScene(svgCtx, { ...size, ratio: 1 }, view, options, renderables, null)
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${fmt(size.w)} ${fmt(size.h)}" width="${fmt(size.w)}" height="${fmt(size.h)}">\n${elements.join('\n')}\n</svg>\n`
+}
+
 function nearSegment(p, a, b, radius) {
   const dx = b.x - a.x, dy = b.y - a.y
   const length = dx * dx + dy * dy

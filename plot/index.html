@@ -15,10 +15,23 @@
   <title>坐标绘图 · Dadealbit</title>
   <link rel="icon" href="../assets/mark.webp" type="image/webp">
   <link rel="canonical" href="https://dadealbit.xyz/plot/">
+  <script>
+    (() => {
+      const p = new URLSearchParams(location.search).get('theme');
+      let dark = p === 'dark';
+      if (p !== 'dark' && p !== 'light') {
+        try {
+          const saved = localStorage.getItem('dadealbit-tool-theme');
+          dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        } catch { dark = matchMedia('(prefers-color-scheme: dark)').matches; }
+      }
+      if (dark) document.documentElement.dataset.theme = 'dark';
+    })();
+  </script>
   <script src="../assets/site-tone.js?v=2"></script>
   <link rel="stylesheet" href="../assets/site.css?v=28">
-  <link rel="stylesheet" href="./plot.css?v=5">
-  <script src="./plot.bundle.js?v=6" defer></script>
+  <link rel="stylesheet" href="./plot.css?v=7">
+  <script src="./plot.bundle.js?v=9" defer></script>
 </head>
 <body class="plot-page">
   <a class="skip-link" href="#main">跳到绘图</a>
@@ -33,6 +46,10 @@
         <button class="plot-control" id="redo" type="button" title="Ctrl / ⌘ + Shift + Z">重做</button>
         <a class="plot-control" href="../image-to-formula/index.html">图片转公式</a>
         <a class="plot-control plot-editor" href="../editor/index.html">在线编辑器</a>
+        <button class="plot-control" id="plot-theme" type="button" aria-pressed="false" title="切换浅色或深色外观">深色</button>
+        <button class="plot-control" id="share-plot" type="button">复制分享链接</button>
+        <button class="plot-control" id="copy-png" type="button">复制图片</button>
+        <button class="plot-control" id="export-svg" type="button">导出 SVG</button>
         <button class="plot-control plot-primary" id="export-png" type="button">导出 PNG</button>
         <button class="plot-control plot-primary" id="save-plot" type="button" hidden disabled>插入图形</button>
       </div>
@@ -73,6 +90,15 @@
           </form>
           <div id="object-list" class="plot-objects" aria-label="作图对象"></div>
           <p class="plot-empty" id="plot-empty">还没有对象。可输入坐标，或选取上方工具在画布上开始。</p>
+          <section class="plot-presets" id="plot-presets" aria-label="快捷示例图形">
+            <p class="plot-presets-title">试试一键示例</p>
+            <div class="plot-presets-grid">
+              <button class="plot-preset-chip" type="button" data-plot-preset="sine"><span>参数正弦波</span><small>y = a·sin(bx)</small></button>
+              <button class="plot-preset-chip" type="button" data-plot-preset="parabola"><span>抛物线与直线</span><small>y = ax²−2, y = x+1</small></button>
+              <button class="plot-preset-chip" type="button" data-plot-preset="ellipse"><span>椭圆方程</span><small>x²/a² + y²/b² = 1</small></button>
+              <button class="plot-preset-chip" type="button" data-plot-preset="heart"><span>心形曲线</span><small>(x²+y²−1)³ = x²y³</small></button>
+            </div>
+          </section>
           <section id="inspector" class="plot-inspector" aria-label="所选对象" hidden></section>
         </div>
 
