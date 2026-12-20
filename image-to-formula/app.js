@@ -31,6 +31,8 @@ const modeButtons = [...document.querySelectorAll('.art-modes [data-mode]')];
 const zoomOut = byId('zoom-out');
 const zoomReset = byId('zoom-reset');
 const zoomIn = byId('zoom-in');
+const overlayLayer = byId('overlay-layer');
+const overlaySplit = byId('overlay-split');
 const rowsPerPage = 5;
 
 let source;
@@ -295,10 +297,21 @@ function layoutPreviews() {
   if (result) fit(resultStage, preview, result.width, result.height);
 }
 
+function setOverlaySplit(pct) {
+  const clamped = Math.max(0, Math.min(100, Number(pct)));
+  comparison.style.setProperty('--overlay-split', `${clamped}%`);
+  if (overlaySplit && Number(overlaySplit.value) !== clamped) overlaySplit.value = String(clamped);
+}
+
 function setMode(mode) {
   comparison.dataset.mode = mode;
   byId('source-panel').hidden = mode === 'result';
   byId('result-panel').hidden = mode === 'source';
+  if (overlayLayer) overlayLayer.hidden = mode !== 'overlay';
+  if (mode === 'overlay') {
+    if (roiSelecting) setRoiSelecting(false);
+    setOverlaySplit(overlaySplit ? overlaySplit.value : 50);
+  }
   for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
   layoutPreviews();
 }
@@ -1268,6 +1281,9 @@ narrow.addEventListener('change', ({ matches }) => {
 zoomOut.addEventListener('click', () => setZoom(zoom / 1.25));
 zoomIn.addEventListener('click', () => setZoom(zoom * 1.25));
 zoomReset.addEventListener('click', () => setZoom(1));
+if (overlaySplit) {
+  overlaySplit.addEventListener('input', () => setOverlaySplit(overlaySplit.value));
+}
 enableStageInteractions(sourceStage, canvas);
 enableStageInteractions(resultStage, preview, true);
 

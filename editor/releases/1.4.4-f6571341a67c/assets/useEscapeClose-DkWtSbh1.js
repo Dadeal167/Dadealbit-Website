@@ -1,0 +1,1 @@
+import{r as o}from"./editor-core-lQe94lko.js";function i(e,r){o.useEffect(()=>{if(!e)return;const t=n=>{n.key==="Escape"&&(n.stopPropagation(),r())};return window.addEventListener("keydown",t),()=>window.removeEventListener("keydown",t)},[e,r])}export{i as u};

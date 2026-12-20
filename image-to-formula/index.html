@@ -30,14 +30,14 @@
   </script>
   <script src="../assets/site-tone.js?v=2"></script>
   <link rel="stylesheet" href="../assets/site.css?v=28">
-  <link rel="stylesheet" href="./style.css?v=6">
+  <link rel="stylesheet" href="./style.css?v=7">
   <script src="./vendor/katex/katex.min.js" defer></script>
   <script src="./vendor/svgpath.js" defer></script>
   <script src="./vector.js?v=3" defer></script>
   <script src="./editor-handoff.js?v=2" defer></script>
   <script src="./trace-cleanup.js?v=2" defer></script>
   <script src="./animation.js?v=2" defer></script>
-  <script src="./app.js?v=13" defer></script>
+  <script src="./app.js?v=14" defer></script>
 </head>
 <body class="art-page">
   <a class="skip-link" href="#main">跳到工作台</a>
@@ -70,6 +70,7 @@
             <div class="art-modes" role="group" aria-label="预览方式">
               <button type="button" data-mode="source" aria-pressed="false">原图</button>
               <button type="button" data-mode="compare" aria-pressed="true">对照</button>
+              <button type="button" data-mode="overlay" aria-pressed="false">叠图</button>
               <button type="button" data-mode="result" aria-pressed="false">重建图</button>
             </div>
             <div class="art-zoom" role="group" aria-label="画布缩放">
@@ -104,6 +105,14 @@
                 <span class="art-meta" id="result-size">—</span>
               </div>
             </section>
+            <div class="art-overlay-layer" id="overlay-layer" hidden>
+              <span class="art-overlay-tag art-overlay-tag--left" aria-hidden="true">原图</span>
+              <span class="art-overlay-tag art-overlay-tag--right" aria-hidden="true">重建图</span>
+              <div class="art-overlay-line" id="overlay-line" aria-hidden="true">
+                <span class="art-overlay-knob">⇆</span>
+              </div>
+              <input id="overlay-split" class="art-overlay-range" type="range" min="0" max="100" step="0.5" value="50" aria-label="原图与重建图叠图分割位置">
+            </div>
           </div>
           <div class="art-anim-bar" id="anim-bar" hidden>
             <button class="art-button art-anim-play" id="anim-play" type="button" aria-pressed="false" disabled>▶ 播放</button>
