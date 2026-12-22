@@ -1,16 +1,15 @@
 import { createWritingCard } from "./writing-card.js?v=5";
+import { projectUrl, publishableKey, storageKey, loadSupabaseSdk } from "./supabase-config.js";
+import { startZhihuLogin, zhihuAvailability } from "./zhihu-auth.js";
 
-const projectUrl = "https://gxffairwqnjhmvxbxqtj.supabase.co";
-const publishableKey = "sb_publishable__TqmJLS8gP16RgcMsnAb1Q_4nddNQGB";
-const storageKey = `sb-${new URL(projectUrl).hostname.split(".")[0]}-auth-token`;
 const redirectTo = new URL("./", location.href).href;
-const vendorUrl = new URL("./vendor/supabase/2.119.2/supabase.js", import.meta.url);
 
 const openButton = document.querySelector("[data-account-open]");
 const openLabel = openButton.querySelector("[data-account-open-label]");
 const dialog = document.querySelector("#site-account-dialog");
 const signInPanel = dialog.querySelector("[data-account-sign-in]");
 const githubButton = dialog.querySelector("[data-account-github]");
+const zhihuButton = dialog.querySelector("[data-account-zhihu]");
 const emailForm = dialog.querySelector("[data-account-email-form]");
 const emailInput = emailForm.elements.namedItem("email");
 const passwordInput = emailForm.elements.namedItem("password");
@@ -59,22 +58,6 @@ function takeAuthCallback() {
 
 const authCallback = takeAuthCallback();
 
-function loadSdk() {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = vendorUrl.href;
-    script.addEventListener("load", () => {
-      if (window.supabase?.createClient) resolve(window.supabase.createClient);
-      else { script.remove(); reject(new Error("Auth SDK unavailable")); }
-    }, { once: true });
-    script.addEventListener("error", () => {
-      script.remove();
-      reject(new Error("Auth SDK load failed"));
-    }, { once: true });
-    document.head.append(script);
-  });
-}
-
 function showStatus(message, error = false) {
   accountStatus.textContent = message;
   accountStatus.toggleAttribute("data-error", error);
@@ -106,7 +89,9 @@ function renderSession(client, user) {
   openButton.setAttribute("aria-label", openLabel.textContent);
   signInPanel.hidden = signedIn;
   sessionPanel.hidden = !signedIn;
-  identity.textContent = user?.email || user?.user_metadata?.user_name || "已登录";
+  identity.textContent = user?.email?.endsWith("@login.dadealbit.invalid")
+    ? user.user_metadata?.full_name || "知乎账号"
+    : user?.email || user?.user_metadata?.user_name || "已登录";
   writingCard.setSession(client, user?.id);
   if (!changed) return;
 
@@ -117,7 +102,7 @@ function renderSession(client, user) {
 
 function initialize() {
   if (clientPromise) return clientPromise;
-  clientPromise = loadSdk().then(async (createClient) => {
+  clientPromise = loadSupabaseSdk().then(async (createClient) => {
     const client = createClient(projectUrl, publishableKey, {
       auth: { flowType: "pkce", detectSessionInUrl: false, storageKey },
     });
@@ -145,11 +130,12 @@ function initialize() {
 
 openButton.addEventListener("click", () => {
   if (!dialog.open) dialog.showModal();
+  if (zhihuButton.hidden) void zhihuAvailability().then(available => { zhihuButton.hidden = !available; });
   void initialize().catch(() => showStatus("暂时无法连接登录服务，请重试。", true));
 });
 
 async function submitSignIn(progress, fallback, action) {
-  const buttons = [githubButton, passwordButton, emailLinkButton];
+  const buttons = [githubButton, zhihuButton, passwordButton, emailLinkButton];
   if (buttons.some((button) => button.disabled)) return;
   for (const button of buttons) button.disabled = true;
   showStatus(progress);
@@ -168,6 +154,10 @@ githubButton.addEventListener("click", () => {
     const { error } = await client.auth.signInWithOAuth({ provider: "github", options: { redirectTo } });
     if (error) throw error;
   });
+});
+
+zhihuButton.addEventListener("click", () => {
+  void submitSignIn("正在打开知乎授权…", "暂时无法打开知乎登录，请重试。", startZhihuLogin);
 });
 
 emailForm.addEventListener("submit", (event) => {

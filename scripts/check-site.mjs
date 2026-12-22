@@ -14,7 +14,7 @@ assert.ok(homepage === await renderReleaseDownloads(homepage, release), 'Homepag
 
 const live = 'editor/index.html'
 const offline = `editor/shell-${release}.html`
-const files = ['index.html', live, offline, 'plot/index.html', 'image-to-formula/index.html', '404.html']
+const files = ['index.html', live, offline, 'auth/zhihu/index.html', 'plot/index.html', 'image-to-formula/index.html', '404.html']
 const localAttributes = /<(?:a|img|script|link|source)\b[^>]*?\s(?:src|href)=(["'])([^"'<>]+)\1/giu
 const sharedAssetVersions = new Map()
 const htmlContents = new Map()
