@@ -33,7 +33,7 @@
   </script>
   <script src="./assets/site-tone.js?v=2"></script>
   <link rel="stylesheet" href="./assets/site.css?v=28">
-  <link rel="stylesheet" href="./assets/account.css?v=9">
+  <link rel="stylesheet" href="./assets/account.css?v=10">
   <link rel="stylesheet" href="./assets/eye-tracker.css">
   <link rel="stylesheet" href="./assets/editor-peel.css?v=2">
   <link rel="stylesheet" href="./assets/home-lab.css?v=3">
@@ -43,7 +43,7 @@
   <script src="./assets/site-glass.js?v=3" defer></script>
   <script src="./assets/editor-peel.js?v=2" defer></script>
   <script src="./assets/home-lab.js?v=2" defer></script>
-  <script type="module" src="./assets/account.js?v=8"></script>
+  <script type="module" src="./assets/account.js?v=9"></script>
   <script type="module" src="./assets/eye-tracker.js"></script>
   <title>Dadealbit Markdown 编辑器</title>
 </head>
@@ -63,7 +63,9 @@
         </nav>
         <button class="button secondary account-open" type="button" data-account-open aria-haspopup="dialog"
           aria-controls="site-account-dialog" hidden>
-          <span class="account-icon" aria-hidden="true"></span>
+          <span class="account-icon" data-account-open-icon aria-hidden="true"></span>
+          <img class="account-open-avatar" data-account-open-avatar alt="" referrerpolicy="no-referrer" hidden>
+          <span class="account-open-monogram" data-account-open-monogram aria-hidden="true" hidden></span>
           <span data-account-open-label>登录</span>
         </button>
         <button class="site-menu-trigger" type="button" popovertarget="site-menu" aria-label="更多菜单">
@@ -370,7 +372,7 @@
           <li data-edge-glow>
             <h3 class="title-2">点开就写，或带走单文件离线版</h3>
             <p class="body-3">点「打开在线编辑器」立刻使用；断网环境或习惯完全本地运行，直接下载单文件离线版 ZIP，解压后双击 HTML 用 Edge / Chrome 打开即可。</p>
-            <a class="title-4" data-editor-download-mirror href="./editor/releases/1.4.8-df822c9dc2dd/Dadealbit-Markdown-Editor-v1.4.8.zip" download>官网下载离线版 ZIP</a>
+            <a class="title-4" data-editor-download-mirror hidden>官网下载离线版 ZIP</a>
             <div>
               <a class="caption-2" data-editor-download href="https://github.com/Dadeal167/Dadeal.bit-Markdown-Editor/releases/download/v1.4.8/Dadealbit-Markdown-Editor-v1.4.8.html">GitHub 备用下载（HTML）</a>
             </div>
@@ -434,7 +436,7 @@
         <span class="peel-editor-action">
           <a href="./editor/index.html" data-open-editor data-editor-peel><span>打开在线编辑器</span></a>
         </span>
-        <a class="button button-md secondary" data-editor-download-mirror href="./editor/releases/1.4.8-df822c9dc2dd/Dadealbit-Markdown-Editor-v1.4.8.zip" download>
+        <a class="button button-md secondary" data-editor-download-mirror hidden>
           <img class="ui-icon" src="./assets/icons/download.svg" width="20" height="20" alt="">官网下载离线版
         </a>
         <span data-lab-download>
@@ -522,10 +524,45 @@
         <button class="button button-md secondary" type="button" data-account-github>使用 GitHub 登录</button>
         <span data-lab-github-mount hidden></span>
       </div>
-      <button class="button button-md secondary" type="button" data-account-zhihu hidden>使用知乎登录</button>
+      <button class="account-zhihu-btn" type="button" data-account-zhihu hidden>
+        <span class="account-zhihu-glow" aria-hidden="true"></span>
+        <span class="account-zhihu-sheen" aria-hidden="true"></span>
+        <span class="account-zhihu-badge" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M5.7 5.2c-.4 2-1.1 3.7-2 5.1l1.5 1c.5-.8 1-1.7 1.3-2.6h2.2v3.1H4.3v1.8h4.2c-.3 2.5-1.5 4.4-3.7 5.7l1.3 1.4c1.9-1.2 3.2-2.9 3.8-5l2.3 2.7 1.4-1.3-3-3.4c.1-.5.2-1 .2-1.5v-.6h2.7v-1.8h-2.7V8.7h2.4V7H7.1c.2-.6.3-1.2.4-1.8H5.7Zm8.4 1.6v12.5h1.8v-1.4h3v1.4h1.8V6.8h-6.6Zm4.8 9.3h-3V8.6h3v7.5Z" fill="currentColor"></path>
+          </svg>
+        </span>
+        <span class="account-zhihu-label" data-account-zhihu-label>使用知乎登录</span>
+        <span class="account-zhihu-trail" aria-hidden="true">
+          <svg class="account-zhihu-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14"></path>
+            <path d="m13 6 6 6-6 6"></path>
+          </svg>
+          <svg class="account-zhihu-spinner" width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".28" stroke-width="2.4"></circle>
+            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path>
+          </svg>
+        </span>
+      </button>
     </div>
     <div class="account-session" data-account-session data-glass-controls hidden>
-      <p class="account-identity" data-account-identity></p>
+      <div class="account-profile-card">
+        <div class="account-avatar-wrap" data-account-avatar-wrap>
+          <img class="account-avatar" data-account-avatar alt="" referrerpolicy="no-referrer" hidden>
+          <span class="account-avatar-fallback" data-account-avatar-fallback aria-hidden="true"></span>
+          <span class="account-avatar-badge" data-account-avatar-badge title="知乎登录" aria-hidden="true" hidden>知</span>
+        </div>
+        <div class="account-profile-meta">
+          <div class="account-profile-row">
+            <strong class="account-identity" data-account-identity></strong>
+            <span class="account-provider-pill" data-account-provider hidden></span>
+          </div>
+          <div class="account-profile-sub">
+            <span data-account-subline></span>
+            <a class="account-profile-link" data-account-profile-link target="_blank" rel="noopener noreferrer" hidden>知乎主页</a>
+          </div>
+        </div>
+      </div>
       <button class="button button-md secondary" type="button" data-account-sign-out>退出登录</button>
     </div>
     <p class="account-status caption-2" data-account-status role="status" tabindex="-1"></p>

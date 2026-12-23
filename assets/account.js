@@ -5,11 +5,15 @@ import { startZhihuLogin, zhihuAvailability } from "./zhihu-auth.js";
 const redirectTo = new URL("./", location.href).href;
 
 const openButton = document.querySelector("[data-account-open]");
+const openIcon = openButton.querySelector("[data-account-open-icon]");
+const openAvatar = openButton.querySelector("[data-account-open-avatar]");
+const openMonogram = openButton.querySelector("[data-account-open-monogram]");
 const openLabel = openButton.querySelector("[data-account-open-label]");
 const dialog = document.querySelector("#site-account-dialog");
 const signInPanel = dialog.querySelector("[data-account-sign-in]");
 const githubButton = dialog.querySelector("[data-account-github]");
 const zhihuButton = dialog.querySelector("[data-account-zhihu]");
+const zhihuLabel = zhihuButton.querySelector("[data-account-zhihu-label]");
 const emailForm = dialog.querySelector("[data-account-email-form]");
 const emailInput = emailForm.elements.namedItem("email");
 const passwordInput = emailForm.elements.namedItem("password");
@@ -33,7 +37,14 @@ function setLoginPhase(phase) {
 }
 const emailLinkButton = emailForm.querySelector("[data-account-email-link]");
 const sessionPanel = dialog.querySelector("[data-account-session]");
+const avatarWrap = dialog.querySelector("[data-account-avatar-wrap]");
+const avatarImg = dialog.querySelector("[data-account-avatar]");
+const avatarFallback = dialog.querySelector("[data-account-avatar-fallback]");
+const avatarBadge = dialog.querySelector("[data-account-avatar-badge]");
 const identity = dialog.querySelector("[data-account-identity]");
+const providerPill = dialog.querySelector("[data-account-provider]");
+const sublineNode = dialog.querySelector("[data-account-subline]");
+const profileLink = dialog.querySelector("[data-account-profile-link]");
 const signOutButton = dialog.querySelector("[data-account-sign-out]");
 const accountStatus = dialog.querySelector("[data-account-status]");
 const writingCard = createWritingCard(document.querySelector("[data-writing-stats]"));
@@ -81,17 +92,105 @@ function authError(error, fallback) {
   }
 }
 
+function safeHttpsUrl(value, hostSuffix) {
+  if (typeof value !== "string" || !value.trim()) return "";
+  try {
+    const parsed = new URL(value.trim());
+    if (parsed.protocol !== "https:") return "";
+    if (hostSuffix) {
+      const host = parsed.hostname.toLowerCase();
+      if (host !== hostSuffix && !host.endsWith("." + hostSuffix)) return "";
+    }
+    return parsed.href;
+  } catch {
+    return "";
+  }
+}
+
+function resolveUserProfile(user) {
+  if (!user) return null;
+  const meta = user.user_metadata ?? {};
+  const isZhihu = Boolean(user.email?.endsWith("@login.dadealbit.invalid")) || meta.provider === "zhihu";
+  const isGitHub = user.app_metadata?.provider === "github" || (typeof meta.user_name === "string" && !isZhihu);
+  const avatarUrl = isZhihu
+    ? safeHttpsUrl(meta.zhihu_avatar_url) || safeHttpsUrl(meta.avatar_url)
+    : safeHttpsUrl(meta.avatar_url) || safeHttpsUrl(meta.zhihu_avatar_url);
+  const displayName = isZhihu
+    ? (typeof meta.zhihu_name === "string" && meta.zhihu_name.trim()) ||
+      (typeof meta.full_name === "string" && meta.full_name.trim()) || "知乎用户"
+    : (typeof meta.full_name === "string" && meta.full_name.trim()) ||
+      (typeof meta.user_name === "string" && meta.user_name.trim()) ||
+      user.email || "已登录";
+  const headline = typeof meta.zhihu_headline === "string" ? meta.zhihu_headline.trim() : "";
+  const profileUrl = isZhihu ? safeHttpsUrl(meta.zhihu_url, "zhihu.com") : "";
+  const subline = isZhihu
+    ? (headline || "已通过知乎授权登录")
+    : (user.email && user.email !== displayName ? user.email : isGitHub ? "GitHub 账号已登录" : "邮箱账号已登录");
+  const providerLabel = isZhihu ? "知乎登录" : isGitHub ? "GitHub" : "邮箱登录";
+  const monogram = isZhihu ? "知" : (displayName.trim().slice(0, 1).toUpperCase() || "账");
+  return { isZhihu, isGitHub, avatarUrl, displayName, subline, providerLabel, profileUrl, monogram };
+}
+
+function applyAvatar(imgEl, fallbackEl, url, monogram, isZhihu) {
+  fallbackEl.textContent = monogram;
+  fallbackEl.classList.toggle("is-zhihu", isZhihu);
+  if (url) {
+    imgEl.onerror = () => {
+      imgEl.hidden = true;
+      fallbackEl.hidden = false;
+    };
+    if (imgEl.getAttribute("src") !== url) imgEl.src = url;
+    imgEl.hidden = false;
+    fallbackEl.hidden = true;
+  } else {
+    imgEl.removeAttribute("src");
+    imgEl.hidden = true;
+    fallbackEl.hidden = false;
+  }
+}
+
 function renderSession(client, user) {
   const changed = currentUser?.id !== user?.id;
   currentUser = user;
-  const signedIn = Boolean(user);
-  openLabel.textContent = signedIn ? "我的账号" : "登录";
-  openButton.setAttribute("aria-label", openLabel.textContent);
+  const profile = resolveUserProfile(user);
+  const signedIn = Boolean(profile);
+  openButton.classList.toggle("account-open--signed-in", signedIn);
+  openButton.classList.toggle("account-open--zhihu", Boolean(profile?.isZhihu));
+  if (profile) {
+    openIcon.hidden = true;
+    applyAvatar(openAvatar, openMonogram, profile.avatarUrl, profile.monogram, profile.isZhihu);
+    openLabel.textContent = profile.displayName;
+    openButton.setAttribute("aria-label", `${profile.displayName}（${profile.providerLabel}）`);
+
+    avatarWrap.classList.toggle("is-zhihu", profile.isZhihu);
+    applyAvatar(avatarImg, avatarFallback, profile.avatarUrl, profile.monogram, profile.isZhihu);
+    avatarBadge.hidden = !profile.isZhihu;
+    identity.textContent = profile.displayName;
+    providerPill.textContent = profile.providerLabel;
+    providerPill.classList.toggle("is-zhihu", profile.isZhihu);
+    providerPill.hidden = false;
+    sublineNode.textContent = profile.subline;
+    if (profile.profileUrl) {
+      profileLink.href = profile.profileUrl;
+      profileLink.hidden = false;
+    } else {
+      profileLink.removeAttribute("href");
+      profileLink.hidden = true;
+    }
+  } else {
+    openIcon.hidden = false;
+    openAvatar.hidden = true;
+    openAvatar.removeAttribute("src");
+    openMonogram.hidden = true;
+    openLabel.textContent = "登录";
+    openButton.setAttribute("aria-label", "登录");
+    identity.textContent = "";
+    providerPill.hidden = true;
+    sublineNode.textContent = "";
+    profileLink.hidden = true;
+  }
   signInPanel.hidden = signedIn;
   sessionPanel.hidden = !signedIn;
-  identity.textContent = user?.email?.endsWith("@login.dadealbit.invalid")
-    ? user.user_metadata?.full_name || "知乎账号"
-    : user?.email || user?.user_metadata?.user_name || "已登录";
   writingCard.setSession(client, user?.id);
   if (!changed) return;
 
@@ -156,8 +255,22 @@ githubButton.addEventListener("click", () => {
   });
 });
 
+zhihuButton.addEventListener("pointermove", (event) => {
+  if (reducedMotion.matches) return;
+  const rect = zhihuButton.getBoundingClientRect();
+  const x = ((event.clientX - rect.left) / Math.max(rect.width, 1)) * 100;
+  const y = ((event.clientY - rect.top) / Math.max(rect.height, 1)) * 100;
+  zhihuButton.style.setProperty("--zh-btn-x", `${x.toFixed(1)}%`);
+  zhihuButton.style.setProperty("--zh-btn-y", `${y.toFixed(1)}%`);
+});
+
 zhihuButton.addEventListener("click", () => {
-  void submitSignIn("正在打开知乎授权…", "暂时无法打开知乎登录，请重试。", startZhihuLogin);
+  zhihuButton.dataset.busy = "true";
+  if (zhihuLabel) zhihuLabel.textContent = "正在前往知乎…";
+  void submitSignIn("正在打开知乎授权…", "暂时无法打开知乎登录，请重试。", startZhihuLogin).finally(() => {
+    delete zhihuButton.dataset.busy;
+    if (zhihuLabel) zhihuLabel.textContent = "使用知乎登录";
+  });
 });
 
 emailForm.addEventListener("submit", (event) => {
