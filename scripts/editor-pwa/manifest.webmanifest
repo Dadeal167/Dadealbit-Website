@@ -1,15 +1,33 @@
 {
   "name": "Dadealbit Markdown 编辑器",
   "short_name": "Dadealbit",
+  "description": "面向理工科学生与数理创作者的 Markdown 公式编辑器，支持离线写作、知乎同步、公开系列讲义与高清卡片导出。",
   "lang": "zh-CN",
   "start_url": "../../",
   "scope": "../../",
   "display": "standalone",
+  "categories": ["productivity", "education"],
   "background_color": "#f3f7ff",
   "theme_color": "#f3f7ff",
   "icons": [
     { "src": "icons/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icons/app-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "快速速记",
+      "short_name": "速记",
+      "description": "打开语音与拍照速记面板，随手记录公式与灵感",
+      "url": "../../?quick=1",
+      "icons": [{ "src": "icons/app-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "打开编辑器",
+      "short_name": "写笔记",
+      "description": "直接进入 Dadealbit 离线/在线写作工作区",
+      "url": "../../",
+      "icons": [{ "src": "icons/app-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

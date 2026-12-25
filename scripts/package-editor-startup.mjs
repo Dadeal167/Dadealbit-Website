@@ -35,6 +35,11 @@ const startupHead = `<script>
         document.documentElement.setAttribute('data-editor-entry-failed', '');
       }
     }, true);
+    window.addEventListener('beforeinstallprompt', event => {
+      event.preventDefault();
+      window.__DADEALBIT_PWA_PROMPT__ = event;
+      window.dispatchEvent(new Event('dadealbit:pwa-ready'));
+    });
   </script>
   ${startupStyles()}`
 
