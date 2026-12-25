@@ -42,11 +42,16 @@ export function mountDownloadOptions(container: HTMLElement) {
   const host = container.querySelector<HTMLElement>('[data-lab-glow-mount]')
   const html = document.querySelector<HTMLAnchorElement>('[data-editor-download]')
   const zip = document.querySelector<HTMLAnchorElement>('[data-editor-download-mirror]')
-  if (!fallback || !host || !html || !zip || !('popoverTargetElement' in HTMLButtonElement.prototype)) return
+  if (!fallback || !host || !html || !('popoverTargetElement' in HTMLButtonElement.prototype)) return
 
-  createRoot(host).render(<DownloadOptions fallback={fallback} host={host} links={[
+  const links: DownloadLink[] = [
     { href: html.href, label: '下载单文件 HTML' },
-    { href: zip.href, label: '从官网下载 ZIP', download: zip.download },
-    { href: fallback.href, label: '查看 GitHub 发布页' },
-  ]} />)
+  ]
+  const zipHref = zip && !zip.hidden ? zip.getAttribute('href')?.trim() : ''
+  if (zipHref) {
+    links.push({ href: zip.href, label: '从官网下载 ZIP', download: zip.download || undefined })
+  }
+  links.push({ href: fallback.href, label: '查看 GitHub 发布页' })
+
+  createRoot(host).render(<DownloadOptions fallback={fallback} host={host} links={links} />)
 }

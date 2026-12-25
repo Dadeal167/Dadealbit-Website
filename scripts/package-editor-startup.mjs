@@ -135,6 +135,17 @@ function startupStyles() {
     [data-theme='dark'] #editor-update-apply:hover:enabled { background: #749eff; }
     [data-theme='dark'] #editor-update-dismiss { color: #9aa7bf; }
     [data-theme='dark'] #editor-update-dismiss:hover { background: rgba(255, 255, 255, .1); color: #eef3fc; }
+    @media (max-width: 600px) {
+      #editor-update-toast {
+        top: 56px;
+        bottom: auto;
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        max-width: calc(100vw - 24px);
+        white-space: nowrap;
+      }
+    }
     @media print { #editor-update-toast { display: none !important; } }
   </style>`
 }
@@ -280,7 +291,7 @@ async function openEditor(request) {
   const controller = new AbortController();
   const timeout = shell ? setTimeout(() => controller.abort(), 5000) : undefined;
   try {
-    const response = await fetch(request, { signal: controller.signal });
+    const response = await fetch(request, { cache: 'no-cache', signal: controller.signal });
     if (response.ok || (!shell && response.status < 500)) return response;
   } catch {
     // The last complete shell is still usable when the network is down.

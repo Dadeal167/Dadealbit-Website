@@ -934,6 +934,11 @@ button { font-family: inherit; cursor: pointer; }
   padding-block: 1.5rem;
   color: var(--muted);
 }
+@media (min-width: 40.01rem) and (hover: hover) {
+  .home-page .footer-content {
+    padding-inline-end: max(5.5rem, calc(env(safe-area-inset-right) + 5.25rem));
+  }
+}
 .footer-content a:hover { color: var(--accent); }
 .footer-feedback { display: inline-flex; align-items: center; gap: .25rem; }
 @media (prefers-reduced-motion: no-preference) {

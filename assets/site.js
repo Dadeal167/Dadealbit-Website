@@ -170,18 +170,36 @@ function renderInlineMath() {
 function revealOnScroll() {
   if (motionPreference.matches || !("IntersectionObserver" in window)) return;
 
+  const sections = Array.from(document.querySelectorAll("[data-reveal]"));
+  const reveal = (el) => {
+    el.classList.add("is-visible");
+    observer.unobserve(el);
+  };
   const observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
-      entry.target.classList.add("is-visible");
-      observer.unobserve(entry.target);
+      reveal(entry.target);
     }
-  }, { threshold: 0.12 });
+  }, { threshold: 0.01, rootMargin: "0px 0px 80px 0px" });
 
-  for (const section of document.querySelectorAll("[data-reveal]")) {
+  for (const section of sections) {
     section.classList.add("reveal-ready");
     observer.observe(section);
   }
+
+  // Reveal any section already above or entering the viewport (e.g. after pressing End or anchor jump).
+  const sweepVisible = () => {
+    const cutoff = window.innerHeight + 80;
+    let remaining = 0;
+    for (const section of sections) {
+      if (section.classList.contains("is-visible")) continue;
+      if (section.getBoundingClientRect().top <= cutoff) reveal(section);
+      else remaining += 1;
+    }
+    if (remaining === 0) window.removeEventListener("scroll", sweepVisible);
+  };
+  window.addEventListener("scroll", sweepVisible, { passive: true });
+  requestAnimationFrame(sweepVisible);
 
   const tagline = document.querySelector("[data-word-reveal]");
   if (!tagline) return;

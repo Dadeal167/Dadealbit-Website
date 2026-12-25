@@ -9,8 +9,8 @@
   align-items: center;
 }
 .plot-header { justify-content: space-between; gap: .75rem; min-height: 3.125rem; margin-block-end: .625rem; }
-.plot-identity { gap: .625rem; }
-.plot-identity h1 { font-size: 1.375rem; font-weight: 675; line-height: 1.2; letter-spacing: -.02em; }
+.plot-identity { gap: .625rem; flex: none; white-space: nowrap; }
+.plot-identity h1 { font-size: 1.375rem; font-weight: 675; line-height: 1.2; letter-spacing: -.02em; white-space: nowrap; }
 .plot-actions { flex-wrap: wrap; justify-content: flex-end; gap: .375rem; }
 .plot-toolbar, .plot-sidebar, .plot-stage { min-width: 0; border: 1px solid var(--line); border-radius: .875rem; background: #fff; }
 .plot-toolbar { margin-block-end: .75rem; }
