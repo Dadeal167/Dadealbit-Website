@@ -1,7 +1,7 @@
 import { createWritingCard } from "./writing-card.js?v=5";
-import { createZhihuStatsCard } from "./zhihu-stats.js?v=1";
+import { createZhihuStatsCard } from "./zhihu-stats.js?v=2";
 import { projectUrl, publishableKey, storageKey, loadSupabaseSdk } from "./supabase-config.js";
-import { startZhihuLogin, zhihuAvailability } from "./zhihu-auth.js";
+import { startZhihuLogin, zhihuAvailability } from "./zhihu-auth.js?v=2";
 
 const redirectTo = new URL("./", location.href).href;
 

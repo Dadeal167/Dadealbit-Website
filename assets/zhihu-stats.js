@@ -1,4 +1,4 @@
-import { zhihuRequest } from "./zhihu-auth.js";
+import { zhihuRequest } from "./zhihu-auth.js?v=2";
 
 function safeZhihuUrl(value) {
   if (typeof value !== "string" || !value.trim()) return "";
@@ -51,51 +51,86 @@ export function createZhihuStatsCard(card) {
         statusNode.textContent = "知乎授权已过期，重新登录后可更新创作概览。";
         return;
       }
-      const page = await zhihuRequest(
-        { action: "list", kind: "contents", contentType: "all", sortField: "like_count", sortOrder: "desc" },
-        token,
-      );
-      if (req !== seq) return;
-      const items = Array.isArray(page?.items) ? page.items : [];
-      let likes = 0;
-      let favs = 0;
-      for (const item of items) {
-        if (typeof item?.LikeCount === "number" && Number.isFinite(item.LikeCount)) likes += item.LikeCount;
-        if (typeof item?.FavoriteCount === "number" && Number.isFinite(item.FavoriteCount)) favs += item.FavoriteCount;
-      }
-      countNode.textContent = `${items.length}${page?.nextOffset ? "+" : ""}`;
-      likesNode.textContent = formatCompact(likes);
-      favsNode.textContent = formatCompact(favs);
+      const seen = new Set();
+      const items = [];
+      let cursor = undefined;
+      let hasMore = false;
+      const seenOffsets = new Set();
 
-      listNode.replaceChildren();
-      const top = items.slice(0, 5);
-      for (let i = 0; i < top.length; i++) {
-        const item = top[i];
-        const li = document.createElement("li");
-        const rank = document.createElement("span");
-        rank.className = "zhihu-top-rank";
-        rank.textContent = String(i + 1);
-        const titleText = (typeof item?.Title === "string" && item.Title.trim()) || "知乎内容";
-        const href = safeZhihuUrl(item?.Url);
-        let titleEl;
-        if (href) {
-          titleEl = document.createElement("a");
-          titleEl.href = href;
-          titleEl.target = "_blank";
-          titleEl.rel = "noopener noreferrer";
-        } else {
-          titleEl = document.createElement("span");
+      const renderStats = (stillLoading) => {
+        let likes = 0;
+        let favs = 0;
+        for (const item of items) {
+          if (typeof item?.LikeCount === "number" && Number.isFinite(item.LikeCount)) likes += item.LikeCount;
+          if (typeof item?.FavoriteCount === "number" && Number.isFinite(item.FavoriteCount)) favs += item.FavoriteCount;
         }
-        titleEl.className = "zhihu-top-title";
-        titleEl.textContent = titleText;
-        const metric = document.createElement("span");
-        metric.className = "zhihu-top-likes";
-        metric.textContent = `赞 ${formatCompact(item?.LikeCount)}`;
-        li.append(rank, titleEl, metric);
-        listNode.append(li);
+        countNode.textContent = `${items.length}${hasMore ? "+" : ""}`;
+        likesNode.textContent = formatCompact(likes);
+        favsNode.textContent = formatCompact(favs);
+
+        listNode.replaceChildren();
+        const top = [...items]
+          .sort((a, b) => (Number(b?.LikeCount) || 0) - (Number(a?.LikeCount) || 0))
+          .slice(0, 5);
+        for (let i = 0; i < top.length; i++) {
+          const item = top[i];
+          const li = document.createElement("li");
+          const rank = document.createElement("span");
+          rank.className = "zhihu-top-rank";
+          rank.textContent = String(i + 1);
+          const titleText = (typeof item?.Title === "string" && item.Title.trim()) || "知乎内容";
+          const href = safeZhihuUrl(item?.Url);
+          let titleEl;
+          if (href) {
+            titleEl = document.createElement("a");
+            titleEl.href = href;
+            titleEl.target = "_blank";
+            titleEl.rel = "noopener noreferrer";
+          } else {
+            titleEl = document.createElement("span");
+          }
+          titleEl.className = "zhihu-top-title";
+          titleEl.textContent = titleText;
+          const metric = document.createElement("span");
+          metric.className = "zhihu-top-likes";
+          metric.textContent = `赞 ${formatCompact(item?.LikeCount)}`;
+          li.append(rank, titleEl, metric);
+          listNode.append(li);
+        }
+        statusNode.textContent = stillLoading
+          ? `已同步 ${items.length} 篇，正在继续读取全部创作…`
+          : top.length
+            ? "按获赞排序展示前 5 篇代表作"
+            : "暂无公开知乎创作内容。";
+        card.hidden = false;
+      };
+
+      for (let pageIndex = 0; pageIndex < 10; pageIndex++) {
+        const payload = { action: "list", kind: "contents", contentType: "all", sortField: "like_count", sortOrder: "desc", limit: 50 };
+        if (cursor) payload.offset = cursor;
+        const page = await zhihuRequest(payload, token);
+        if (req !== seq) return;
+        const batch = Array.isArray(page?.items) ? page.items : [];
+        const before = items.length;
+        for (const item of batch) {
+          const key = (typeof item?.Url === "string" && item.Url.trim()) || `${item?.Title || ""}:${item?.CreatedAt || items.length}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            items.push(item);
+          }
+        }
+        const rawNext = typeof page?.nextOffset === "string" && page.nextOffset.trim() ? page.nextOffset.trim() : null;
+        if (!rawNext || seenOffsets.has(rawNext) || (batch.length === 0 && items.length === before)) {
+          hasMore = false;
+          renderStats(false);
+          break;
+        }
+        seenOffsets.add(rawNext);
+        cursor = rawNext;
+        hasMore = true;
+        renderStats(pageIndex < 9);
       }
-      statusNode.textContent = top.length ? "按获赞排序展示前 5 篇代表作" : "暂无公开知乎创作内容。";
-      card.hidden = false;
+      if (hasMore) renderStats(false);
     } catch {
       if (req !== seq) return;
       statusNode.textContent = "暂时无法读取知乎创作统计。";
