@@ -272,105 +272,151 @@
   transition: stroke-dashoffset .4s cubic-bezier(.3, .7, .3, 1) .16s;
 }
 [data-at="now"] > .account-steam-tick path { stroke-dashoffset: 0; }
-/* Bespoke Zhihu login button */
+/* Minimal living ink-seal Zhihu login button (harmonized with GitHubCat & SteamLogin) */
 .account-zhihu-btn {
-  --zh-btn-x: 50%;
-  --zh-btn-y: 50%;
+  --zh-surface: color-mix(in srgb, var(--surface) 76%, #e7e4f1);
+  --zh-ink: #241f36;
+  --zh-seal-x: 0px;
+  --zh-seal-y: 0px;
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) 20px;
+  display: inline-flex;
   align-items: center;
-  gap: .625rem;
+  justify-content: center;
+  gap: 10px;
   width: 100%;
-  min-height: 3.1rem;
-  padding: 0 .9rem;
-  border: 1px solid rgb(0 102 255 / 26%);
+  min-height: 3.125rem;
+  padding: 0 18px;
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
   border-radius: 14px;
-  background: linear-gradient(135deg, rgb(0 102 255 / 7%), rgb(5 109 232 / 14%));
-  color: #0050cc;
-  font: 600 .95rem/1.2 inherit;
-  letter-spacing: .01em;
+  background: var(--zh-surface);
+  color: var(--zh-ink);
+  font: inherit;
+  font-size: .95rem;
+  font-weight: 600;
+  letter-spacing: -.005em;
   cursor: pointer;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 78%), 0 2px 10px -4px rgb(0 102 255 / 22%);
-  transition: border-color .22s ease, background .22s ease, box-shadow .28s ease, transform .42s cubic-bezier(.34, 1.56, .64, 1);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 62%);
+  transition:
+    background-color .2s ease-out,
+    border-color .22s ease-out,
+    color .2s ease-out,
+    box-shadow .24s ease-out,
+    transform .48s cubic-bezier(.34, 1.56, .64, 1);
+}
+:root[data-site-daylight] .account-zhihu-btn {
+  --zh-surface: color-mix(in srgb, var(--surface) 84%, #ebe5e9);
+  --zh-ink: color-mix(in srgb, var(--accent) 32%, #24202c);
 }
 .account-zhihu-btn[hidden] { display: none; }
-.account-zhihu-glow {
+.account-zhihu-ink {
   position: absolute;
-  inset: 0;
-  z-index: -1;
+  inset: auto 18% 0;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #0066ff 24%, #1b82ff 50%, #0066ff 76%, transparent);
   opacity: 0;
-  background: radial-gradient(150px circle at var(--zh-btn-x) var(--zh-btn-y), rgb(0 102 255 / 20%), transparent 70%);
-  transition: opacity .26s ease;
+  transform: scaleX(.18);
+  transition: transform .42s cubic-bezier(.22, 1, .36, 1), opacity .22s ease;
   pointer-events: none;
 }
-.account-zhihu-sheen {
-  position: absolute;
-  inset: -40% auto -40% -35%;
-  width: 32%;
-  z-index: -1;
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 48%), transparent);
-  transform: skewX(-22deg) translateX(0);
-  opacity: 0;
-  pointer-events: none;
-}
-.account-zhihu-badge {
+.account-zhihu-seal {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  background: linear-gradient(145deg, #1b78ff, #0052d9);
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 7px;
+  background: linear-gradient(155deg, #1b7dff, #0058e6);
   color: #fff;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%), 0 3px 8px -2px rgb(0 102 255 / 48%);
-  transition: transform .36s cubic-bezier(.34, 1.56, .64, 1), box-shadow .26s ease;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 38%),
+    0 1px 2px rgb(0 82 217 / 28%);
+  transform: translate(var(--zh-seal-x), var(--zh-seal-y));
+  transition:
+    transform .36s cubic-bezier(.34, 1.56, .64, 1),
+    box-shadow .26s ease-out;
 }
-.account-zhihu-label {
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.account-zhihu-halo {
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  border-radius: 10px;
+  background: radial-gradient(circle, rgb(0 102 255 / 26%), transparent 70%);
+  opacity: 0;
+  transform: scale(.72);
+  transition: opacity .26s ease, transform .38s cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
 }
-.account-zhihu-trail {
+.account-zhihu-labels {
   display: grid;
   place-items: center;
-  opacity: .72;
-  transition: transform .28s cubic-bezier(.22, 1, .36, 1), opacity .22s ease;
 }
-.account-zhihu-spinner { display: none; animation: account-steam-spin .8s linear infinite; }
-.account-zhihu-btn[data-busy="true"] .account-zhihu-arrow { display: none; }
-.account-zhihu-btn[data-busy="true"] .account-zhihu-spinner { display: block; }
-.account-zhihu-btn:hover:not(:disabled) {
-  border-color: rgb(0 102 255 / 48%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 86%), 0 8px 20px -8px rgb(0 102 255 / 38%);
+.account-zhihu-labels > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateY(10px) scale(.96);
+  transition:
+    opacity .28s ease,
+    filter .34s ease,
+    transform .44s cubic-bezier(.2, .8, .2, 1);
 }
-.account-zhihu-btn:hover:not(:disabled) .account-zhihu-glow { opacity: 1; }
-.account-zhihu-btn:hover:not(:disabled) .account-zhihu-sheen {
+.account-zhihu-labels > span[data-at="past"] { transform: translateY(-10px) scale(.96); }
+.account-zhihu-labels > span[data-at="now"] {
   opacity: 1;
-  animation: account-zhihu-sheen .75s cubic-bezier(.2, .8, .2, 1) forwards;
+  filter: none;
+  transform: none;
+  transition-delay: .05s;
 }
-.account-zhihu-btn:hover:not(:disabled) .account-zhihu-badge {
-  transform: translateY(-1px) rotate(-5deg) scale(1.06);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 42%), 0 5px 12px -2px rgb(0 102 255 / 58%);
+.account-zhihu-spinner {
+  color: #0066ff;
+  animation: account-steam-spin .8s linear infinite;
 }
-.account-zhihu-btn:hover:not(:disabled) .account-zhihu-trail {
-  opacity: 1;
-  transform: translateX(3px);
+@media (hover: hover) and (pointer: fine) {
+  .account-zhihu-btn:hover:not(:disabled) {
+    background: color-mix(in oklab, #0066ff 5%, var(--zh-surface));
+    border-color: color-mix(in srgb, #0066ff 34%, var(--line));
+    color: color-mix(in srgb, #0052d9 52%, var(--zh-ink));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 78%), 0 6px 16px -10px rgb(0 102 255 / 34%);
+  }
+  .account-zhihu-btn:hover:not(:disabled) .account-zhihu-ink {
+    opacity: .9;
+    transform: scaleX(1);
+  }
+  .account-zhihu-btn:hover:not(:disabled) .account-zhihu-seal {
+    transform: translate(var(--zh-seal-x), calc(var(--zh-seal-y) - 1.5px)) rotate(-6deg) scale(1.08);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 45%),
+      0 5px 12px -3px rgb(0 102 255 / 48%);
+  }
+  .account-zhihu-btn:hover:not(:disabled) .account-zhihu-halo {
+    opacity: 1;
+    transform: scale(1.18);
+  }
 }
 .account-zhihu-btn:active:not(:disabled) {
-  transform: scale(.975);
+  transform: scale(.982);
   transition-duration: .12s;
+}
+.account-zhihu-btn:active:not(:disabled) .account-zhihu-seal {
+  transform: translate(var(--zh-seal-x), var(--zh-seal-y)) scale(.95);
 }
 .account-zhihu-btn:focus-visible {
   outline: 2px solid #0066ff;
   outline-offset: 2px;
 }
-.account-zhihu-btn:disabled { opacity: .72; }
-@keyframes account-zhihu-sheen {
-  from { transform: skewX(-22deg) translateX(0); }
-  to { transform: skewX(-22deg) translateX(460%); }
+.account-zhihu-btn:disabled { opacity: .72; cursor: progress; }
+.account-zhihu-btn[data-phase="busy"] .account-zhihu-ink {
+  opacity: .85;
+  transform: scaleX(1);
 }
 
 /* Signed-in profile card */
@@ -483,9 +529,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .account-steam-login, .account-steam-labels > span, .account-steam-tick path,
-  .account-zhihu-btn, .account-zhihu-badge, .account-zhihu-trail, .account-zhihu-glow { transition: none; transform: none; }
+  .account-zhihu-btn, .account-zhihu-seal, .account-zhihu-halo, .account-zhihu-ink, .account-zhihu-labels > span { transition: none; transform: none; }
   .account-steam-spinner, .account-zhihu-spinner { animation: none; }
-  .account-zhihu-btn:hover:not(:disabled) .account-zhihu-sheen { animation: none; opacity: 0; }
 }
 .account-status, .writing-status, .writing-note { color: var(--muted); }
 .account-status:not(:empty) { margin-top: .875rem; }
@@ -503,6 +548,131 @@
   background: var(--glass-lens) var(--writing-card-surface, rgb(247 241 255 / 65%));
   box-shadow: var(--glass-rim), var(--glass-lift);
   text-align: center;
+}
+.zhihu-stats {
+  display: grid;
+  gap: .625rem;
+  max-width: 25rem;
+  margin-top: .75rem;
+  padding: .875rem .9rem;
+  border: 1px solid rgb(255 255 255 / 88%);
+  border-radius: 1rem;
+  background: var(--glass-lens) var(--writing-card-surface, rgb(247 241 255 / 65%));
+  box-shadow: var(--glass-rim), var(--glass-lift);
+  text-align: left;
+}
+.zhihu-stats[hidden] { display: none; }
+.zhihu-stats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.zhihu-stats-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  margin: 0;
+  font-size: .92rem;
+}
+.zhihu-stats-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: linear-gradient(155deg, #1b7dff, #0058e6);
+  color: #fff;
+  font-size: .72rem;
+  font-weight: 700;
+}
+.zhihu-stats-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+}
+.zhihu-stats-link,
+.zhihu-stats-refresh {
+  color: #0058e6;
+  font-weight: 600;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.zhihu-stats-link:hover,
+.zhihu-stats-refresh:hover:not(:disabled) { text-decoration: underline; }
+.zhihu-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .45rem;
+}
+.zhihu-stats-metric {
+  display: grid;
+  justify-items: center;
+  gap: .1rem;
+  padding: .45rem .35rem;
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  background: color-mix(in srgb, var(--paper) 70%, transparent);
+}
+.zhihu-stats-metric strong {
+  font-size: 1.15rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.zhihu-stats-metric span {
+  color: var(--muted);
+  font-size: .72rem;
+}
+.zhihu-top-list {
+  display: grid;
+  gap: .35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zhihu-top-list:empty { display: none; }
+.zhihu-top-list li {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  min-width: 0;
+  padding: .35rem .5rem;
+  border-radius: .55rem;
+  background: color-mix(in srgb, var(--paper) 62%, transparent);
+  font-size: .82rem;
+}
+.zhihu-top-rank {
+  display: inline-grid;
+  place-items: center;
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+  border-radius: 50%;
+  background: rgb(0 102 255 / 12%);
+  color: #0052d9;
+  font-size: .72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.zhihu-top-title {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.zhihu-top-title:hover { color: #0058e6; text-decoration: underline; }
+.zhihu-top-likes {
+  flex: none;
+  color: var(--muted);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
 }
 .writing-visually-hidden {
   position: absolute;
@@ -717,5 +887,6 @@
 @media (forced-colors: active) {
   .account-dialog, .writing-stats { border-color: CanvasText; }
   .account-steam-plain, .account-steam-glass { border: 1px solid CanvasText; }
-  .account-steam-login { border: 1px solid ButtonText; }
+  .account-steam-login, .account-zhihu-btn { border: 1px solid ButtonText; }
+  .account-zhihu-btn { background: ButtonFace; color: ButtonText; }
 }

@@ -1,4 +1,5 @@
 import { createWritingCard } from "./writing-card.js?v=5";
+import { createZhihuStatsCard } from "./zhihu-stats.js?v=1";
 import { projectUrl, publishableKey, storageKey, loadSupabaseSdk } from "./supabase-config.js";
 import { startZhihuLogin, zhihuAvailability } from "./zhihu-auth.js";
 
@@ -13,7 +14,6 @@ const dialog = document.querySelector("#site-account-dialog");
 const signInPanel = dialog.querySelector("[data-account-sign-in]");
 const githubButton = dialog.querySelector("[data-account-github]");
 const zhihuButton = dialog.querySelector("[data-account-zhihu]");
-const zhihuLabel = zhihuButton.querySelector("[data-account-zhihu-label]");
 const emailForm = dialog.querySelector("[data-account-email-form]");
 const emailInput = emailForm.elements.namedItem("email");
 const passwordInput = emailForm.elements.namedItem("password");
@@ -48,6 +48,7 @@ const profileLink = dialog.querySelector("[data-account-profile-link]");
 const signOutButton = dialog.querySelector("[data-account-sign-out]");
 const accountStatus = dialog.querySelector("[data-account-status]");
 const writingCard = createWritingCard(document.querySelector("[data-writing-stats]"));
+const zhihuStatsCard = createZhihuStatsCard(document.querySelector("[data-zhihu-stats]"));
 
 let clientPromise;
 let currentUser = null;
@@ -192,6 +193,7 @@ function renderSession(client, user) {
   signInPanel.hidden = signedIn;
   sessionPanel.hidden = !signedIn;
   writingCard.setSession(client, user?.id);
+  zhihuStatsCard.setSession(client, user);
   if (!changed) return;
 
   emailInput.value = "";
@@ -255,21 +257,37 @@ githubButton.addEventListener("click", () => {
   });
 });
 
+function setZhihuPhase(phase) {
+  if (!zhihuButton) return;
+  zhihuButton.dataset.phase = phase;
+  for (const span of zhihuButton.querySelectorAll("[data-zhihu-phase]")) {
+    const key = span.dataset.zhihuPhase;
+    const at = phase === "idle"
+      ? (key === "idle" ? "now" : "next")
+      : (key === "busy" ? "now" : "past");
+    span.dataset.at = at;
+    span.setAttribute("aria-hidden", String(key !== phase));
+  }
+}
+
 zhihuButton.addEventListener("pointermove", (event) => {
   if (reducedMotion.matches) return;
   const rect = zhihuButton.getBoundingClientRect();
-  const x = ((event.clientX - rect.left) / Math.max(rect.width, 1)) * 100;
-  const y = ((event.clientY - rect.top) / Math.max(rect.height, 1)) * 100;
-  zhihuButton.style.setProperty("--zh-btn-x", `${x.toFixed(1)}%`);
-  zhihuButton.style.setProperty("--zh-btn-y", `${y.toFixed(1)}%`);
+  const nx = ((event.clientX - rect.left) / Math.max(rect.width, 1) - 0.5) * 2;
+  const ny = ((event.clientY - rect.top) / Math.max(rect.height, 1) - 0.5) * 2;
+  zhihuButton.style.setProperty("--zh-seal-x", `${(nx * 2.4).toFixed(2)}px`);
+  zhihuButton.style.setProperty("--zh-seal-y", `${(ny * 1.6).toFixed(2)}px`);
+});
+
+zhihuButton.addEventListener("pointerleave", () => {
+  zhihuButton.style.setProperty("--zh-seal-x", "0px");
+  zhihuButton.style.setProperty("--zh-seal-y", "0px");
 });
 
 zhihuButton.addEventListener("click", () => {
-  zhihuButton.dataset.busy = "true";
-  if (zhihuLabel) zhihuLabel.textContent = "正在前往知乎…";
+  setZhihuPhase("busy");
   void submitSignIn("正在打开知乎授权…", "暂时无法打开知乎登录，请重试。", startZhihuLogin).finally(() => {
-    delete zhihuButton.dataset.busy;
-    if (zhihuLabel) zhihuLabel.textContent = "使用知乎登录";
+    setZhihuPhase("idle");
   });
 });
 
