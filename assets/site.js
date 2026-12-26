@@ -196,9 +196,21 @@ function revealOnScroll() {
       if (section.getBoundingClientRect().top <= cutoff) reveal(section);
       else remaining += 1;
     }
-    if (remaining === 0) window.removeEventListener("scroll", sweepVisible);
+    if (remaining === 0) {
+      window.removeEventListener("scroll", sweepVisible);
+      window.removeEventListener("scrollend", sweepVisible);
+      window.removeEventListener("resize", sweepVisible);
+    }
   };
   window.addEventListener("scroll", sweepVisible, { passive: true });
+  window.addEventListener("scrollend", sweepVisible, { passive: true });
+  window.addEventListener("resize", sweepVisible, { passive: true });
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "End" || event.key === "PageDown") {
+      setTimeout(sweepVisible, 120);
+      setTimeout(sweepVisible, 700);
+    }
+  }, { passive: true });
   requestAnimationFrame(sweepVisible);
 
   const tagline = document.querySelector("[data-word-reveal]");
