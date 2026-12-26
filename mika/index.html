@@ -1,0 +1,3338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>圣园未花 · 记忆大厅 (CH0069 / CH0294)</title>
+  <style>
+    :root {
+      --bg: #070a14;
+      --panel: rgba(13, 17, 33, 0.86);
+      --card: rgba(255, 255, 255, 0.045);
+      --border: rgba(255, 215, 244, 0.16);
+      --border-active: rgba(255, 162, 224, 0.62);
+      --text: #f6f4ff;
+      --muted: rgba(224, 222, 246, 0.66);
+      --accent: #ff9ed8;
+      --accent-2: #9ad8ff;
+      --accent-3: #c7a8ff;
+      --shadow: 0 20px 56px rgba(3, 5, 16, 0.62);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #stage-wrap {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: #070a14;
+    }
+
+    #gl-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: default;
+      touch-action: none;
+    }
+    #gl-canvas.pat-hover { cursor: pointer; }
+    #gl-canvas.dragging { cursor: grabbing; }
+
+    #debug-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    /* Transient minimal toast (auto-hides completely so screen stays 100% pure) */
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translate(-50%, 10px);
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(12, 16, 32, 0.78);
+      border: 1px solid rgba(255, 200, 240, 0.24);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--text);
+      font-size: 12.5px;
+      letter-spacing: 0.02em;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    #toast.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    .toast-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      flex-shrink: 0;
+    }
+    kbd {
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: var(--accent-2);
+    }
+
+    /* Unified Alt+W Menu Overlay */
+    #menu-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(5, 8, 18, 0.34);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    #menu-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #menu-panel {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      bottom: 18px;
+      width: 372px;
+      max-width: calc(100vw - 36px);
+      z-index: 45;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      transform: translateX(30px) scale(0.985);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.22s cubic-bezier(0.2, 0.85, 0.3, 1), opacity 0.2s ease;
+    }
+    #menu-panel.open {
+      transform: translateX(0) scale(1);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .menu-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .menu-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .menu-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      background: linear-gradient(90deg, #ffd4ee, #b8e4ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .menu-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .fps-badge {
+      font-size: 11px;
+      font-family: Consolas, monospace;
+      color: var(--accent-2);
+      background: rgba(154, 216, 255, 0.12);
+      padding: 3px 7px;
+      border-radius: 6px;
+    }
+    .close-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: all 0.15s ease;
+    }
+    .close-btn:hover {
+      color: #fff;
+      background: rgba(255, 158, 216, 0.22);
+      border-color: var(--border-active);
+    }
+
+    .menu-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .menu-body::-webkit-scrollbar { width: 5px; }
+    .menu-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 4px; }
+
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 11px 12px;
+      background: var(--card);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 13px;
+    }
+    .section-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .section-meta {
+      font-family: Consolas, monospace;
+      font-size: 10.5px;
+      color: var(--accent-2);
+      font-weight: 500;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+
+    .btn {
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 215, 244, 0.28);
+    }
+    .btn.active {
+      color: #fff;
+      border-color: var(--border-active);
+      background: linear-gradient(135deg, rgba(255, 158, 216, 0.32), rgba(154, 216, 255, 0.24));
+      box-shadow: 0 0 14px rgba(255, 158, 216, 0.16);
+    }
+    .btn-sm { padding: 6px 6px; font-size: 11.5px; }
+
+    .char-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+      padding: 9px 11px;
+      text-align: left;
+    }
+    .char-code {
+      font-family: Consolas, monospace;
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--accent-2);
+    }
+    .char-card.active .char-code {
+      background: rgba(255, 158, 216, 0.32);
+      color: #fff;
+    }
+
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .control-val {
+      font-family: Consolas, monospace;
+      color: var(--text);
+      font-size: 11.5px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 5px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 2px 0;
+      gap: 8px;
+    }
+    .switch {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      transition: 0.2s;
+      cursor: pointer;
+    }
+    .slider:before {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #fff;
+      transition: 0.2s;
+    }
+    .switch input:checked + .slider {
+      background: linear-gradient(90deg, var(--accent), var(--accent-3));
+    }
+    .switch input:checked + .slider:before {
+      transform: translateX(16px);
+    }
+
+    .shortcut-list {
+      font-size: 11.5px;
+      line-height: 1.75;
+      color: var(--muted);
+    }
+    .shortcut-list code {
+      font-family: Consolas, monospace;
+      color: var(--accent-2);
+      background: rgba(154, 216, 255, 0.1);
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-size: 11px;
+    }
+
+    /* Loading Overlay */
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: rgba(7, 10, 20, 0.88);
+      backdrop-filter: blur(10px);
+      transition: opacity 0.28s ease;
+    }
+    #loading-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 158, 216, 0.22);
+      border-top-color: var(--accent);
+      border-right-color: var(--accent-2);
+      animation: spin 0.85s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loading-text { font-size: 13.5px; color: var(--text); }
+    #error-box {
+      display: none;
+      max-width: 520px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: rgba(190, 42, 74, 0.22);
+      border: 1px solid rgba(255, 110, 145, 0.5);
+      color: #ffdce4;
+      font-size: 13px;
+      line-height: 1.6;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-wrap">
+    <canvas id="gl-canvas"></canvas>
+    <canvas id="debug-canvas"></canvas>
+  </div>
+
+  <!-- Brief non-blocking notification toast -->
+  <div id="toast">
+    <span class="toast-dot"></span>
+    <span id="toast-text">按 <kbd>Alt</kbd> + <kbd>W</kbd> 打开控制菜单</span>
+  </div>
+
+  <!-- Unified Menu Backdrop & Panel (Toggled by Alt + W) -->
+  <div id="menu-backdrop"></div>
+  <aside id="menu-panel" aria-label="记忆大厅控制菜单">
+    <div class="menu-header">
+      <div class="menu-title-wrap">
+        <span class="menu-title">圣园未花 · 记忆大厅控制台</span>
+        <span class="menu-sub">按 <kbd>Alt</kbd> + <kbd>W</kbd> 或 <kbd>Esc</kbd> 收起菜单</span>
+      </div>
+      <div class="header-right">
+        <span class="fps-badge" id="fps-badge">-- FPS</span>
+        <button class="close-btn" id="btn-close-menu" title="关闭菜单 (Alt+W / Esc)">&times;</button>
+      </div>
+    </div>
+
+    <div class="menu-body">
+      <!-- 1. Character Switcher -->
+      <div class="section">
+        <div class="section-title">
+          <span>角色选择</span>
+          <span class="section-meta" id="spine-ver-label">Spine 4.2.33</span>
+        </div>
+        <div class="grid-2">
+          <button class="btn char-card active" data-char="CH0069">
+            <span class="char-code">CH0069</span>
+            <span>圣园未花 · 原版</span>
+          </button>
+          <button class="btn char-card" data-char="CH0294">
+            <span class="char-code">CH0294</span>
+            <span>圣园未花 · 泳装</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Animations -->
+      <div class="section">
+        <div class="section-title">
+          <span>动画演出</span>
+          <span class="section-meta" id="anim-state-label">Idle_01</span>
+        </div>
+        <div class="grid-3">
+          <button class="btn" data-anim="Start_Idle_01">开场演出</button>
+          <button class="btn active" data-anim="Idle_01">待机 Idle</button>
+          <button class="btn" id="btn-pause">暂停</button>
+        </div>
+        <div class="grid-5">
+          <button class="btn btn-sm" data-talk="1">Talk 1</button>
+          <button class="btn btn-sm" data-talk="2">Talk 2</button>
+          <button class="btn btn-sm" data-talk="3">Talk 3</button>
+          <button class="btn btn-sm" data-talk="4">Talk 4</button>
+          <button class="btn btn-sm" data-talk="5">Talk 5</button>
+        </div>
+        <div class="control-row">
+          <div class="control-label"><span>播放倍速</span><span class="control-val" id="val-speed">1.00×</span></div>
+          <input type="range" id="rng-speed" min="0.1" max="2.0" step="0.05" value="1.0" />
+        </div>
+      </div>
+
+      <!-- 3. Camera & Export -->
+      <div class="section">
+        <div class="section-title"><span>镜头与导出</span></div>
+        <div class="grid-3">
+          <button class="btn" id="btn-reset-cam">标准官图</button>
+          <button class="btn" id="btn-halo-cam">完整光环</button>
+          <button class="btn" id="btn-screenshot">截图 PNG</button>
+        </div>
+      </div>
+
+      <!-- 4. Interaction -->
+      <div class="section">
+        <div class="section-title"><span>画布互动</span></div>
+        <div class="grid-3" id="interact-grid">
+          <button class="btn btn-sm active" data-interact="auto">自动(视线+摸头)</button>
+          <button class="btn btn-sm" data-interact="pat">全局摸头</button>
+          <button class="btn btn-sm" data-interact="pan">仅平移镜头</button>
+        </div>
+        <div class="toggle-row">
+          <span>启用鼠标视线追踪 (Touch_Eye)</span>
+          <label class="switch">
+            <input type="checkbox" id="chk-eye-track" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 5. Official 1:1 Halo FX -->
+      <div class="section">
+        <div class="section-title">
+          <span>官方 1:1 粒子光环</span>
+          <span class="section-meta" id="halo-prefab-label">FX_LobbyCH0069</span>
+        </div>
+        <div class="toggle-row">
+          <span>显示官方动态粒子光环</span>
+          <label class="switch">
+            <input type="checkbox" id="chk-halo-enabled" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <span>置于前景光效下方（自然融入画面光影）</span>
+          <label class="switch">
+            <input type="checkbox" id="chk-halo-depth" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="control-row">
+          <div class="control-label"><span>光环亮度倍增 (HDR)</span><span class="control-val" id="val-halo-bright">1.00</span></div>
+          <input type="range" id="rng-halo-bright" min="0.4" max="1.6" step="0.02" value="1.0" />
+        </div>
+        <div class="control-row">
+          <div class="control-label"><span>光环缩放（官方默认 1.00）</span><span class="control-val" id="val-halo-scale">1.00</span></div>
+          <input type="range" id="rng-halo-scale" min="0.5" max="1.6" step="0.02" value="1.0" />
+        </div>
+        <div class="control-row">
+          <div class="control-label"><span>位置微调 X / Y</span><span class="control-val" id="val-halo-off">0, 0</span></div>
+          <div class="grid-2">
+            <input type="range" id="rng-halo-ox" min="-200" max="200" step="2" value="0" />
+            <input type="range" id="rng-halo-oy" min="-200" max="200" step="2" value="0" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <button class="btn btn-sm" id="btn-reset-halo">重置官方默认</button>
+          <button class="btn btn-sm" id="btn-debug-bones">骨骼锚点：关</button>
+        </div>
+        <div class="shortcut-list" id="halo-note" style="font-size:11px; line-height:1.55;"></div>
+      </div>
+
+      <!-- 5.5 Official Scene FX & URP Post-Processing -->
+      <div class="section">
+        <div class="section-title">
+          <span>官方场景特效与 URP 后期</span>
+          <span class="section-meta" id="scene-fx-label">PPV + FX</span>
+        </div>
+        <div class="toggle-row">
+          <span>显示官方场景粒子（流星雨 / 星尘 / 光斑）</span>
+          <label class="switch">
+            <input type="checkbox" id="chk-scenefx-enabled" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <span>启用官方 URP 后期（Bloom 辉光与调色）</span>
+          <label class="switch">
+            <input type="checkbox" id="chk-postfx-enabled" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="control-row">
+          <div class="control-label"><span>Bloom 辉光强度</span><span class="control-val" id="val-bloom">1.00</span></div>
+          <input type="range" id="rng-bloom" min="0.0" max="2.0" step="0.05" value="1.0" />
+        </div>
+      </div>
+
+      <!-- 6. Controls Help -->
+      <div class="section">
+        <div class="section-title"><span>操作与快捷键</span></div>
+        <div class="shortcut-list">
+          <div><kbd>Alt</kbd> + <kbd>W</kbd> 打开/关闭本菜单 · <kbd>Esc</kbd> 关闭菜单</div>
+          <div><kbd>1</kbd> / <kbd>2</kbd> 切换原版/泳装 · <kbd>Space</kbd> 暂停/继续</div>
+          <div>左键拖动头部：摸头 · 右键/中键拖动：平移 · 滚轮：缩放</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay">
+    <div class="spinner" id="loading-spinner"></div>
+    <div id="loading-text">正在加载官方 Spine 4.2 与粒子光环资源...</div>
+    <div id="error-box"></div>
+  </div>
+
+  <script src="vendor/spine-webgl.min.js"></script>
+  <script>
+  (function () {
+    "use strict";
+
+    // =========================================================================
+    // Official Prefab Specifications extracted directly via UnityPy from:
+    //   - Assets/_MX/AddressableAsset/UI/UILobbyElement/LobbyCH0069.prefab
+    //   - Assets/_MX/SpineLobbies/_MXCommon/_LobbyFX/Prefab/FX_LobbyCH0069.prefab
+    //   - Assets/_MX/AddressableAsset/UI/UILobbyElement/LobbyCH0294.prefab
+    // =========================================================================
+    const CHARACTERS = {
+      CH0069: {
+        id: "CH0069",
+        name: "圣园未花（原版）",
+        basePath: "CH0069_Mika/",
+        skel: "CH0069_home.skel",
+        atlas: "CH0069_home.atlas",
+        officialFxDir: "official_fx/",
+        prefabLabel: "FX_LobbyCH0069",
+        trailTexFile: "FX_TEX_Halo_02.png",
+        camera: { x: 0, y: 975, height: 1940, coverWidth: 3380, cropBias: 0.0 },
+        haloCamera: { x: 0, y: 1210, height: 1920 },
+        bgSplitSlotName: null,
+        splitSlotName: "FX_Char_05",
+        patRadius: 340,
+        // Exact unpacked PPPV_Lobby_CH0069 URP Post-Processing profile
+        ppv: {
+          ca: 0.09,
+          gammaW: 0.0,
+          gain: [0.9524, 0.9282, 1.0],
+          gainW: 0.0643,
+          bloomStrength: 1.0,
+          sceneFxLabel: "FX_01 _S_02 · PPV"
+        },
+        // Exact official Unity Prefab hierarchy under Halo_point (1 Unity unit = 100 Spine units)
+        haloPrefab: {
+          boneName: "Halo_point",
+          rootPos: [3.16, -0.75, 0.0],
+          rootQuat: [0.0, 0.0, -0.7236, 0.6902], // -92.7 deg around Z
+          halo1: { pos: [0.0, 0.35, 0.0], size: 3.0, mesh: "halo_02", startColor: [1, 1, 1, 1], fudge: 0 },
+          halo2: { pos: [0.0, 0.35, 0.0], size: 3.0, mesh: "halo_01", startColor: [1, 1, 1, 1], fudge: -20 },
+          halo3: { pos: [0.0, -0.89, 0.0], size: 3.0, mesh: "halo_03", startColor: [1, 1, 1, 1], fudge: -60 },
+          trail1: { pos: [0.0, 0.65, -0.25], quat: [-0.6149, 0, 0, 0.7886], size: 7.0, startRotZ: 0.0, rotSpeedZ: 0.1047, row: 0, startColor: [1, 1, 1, 1], fudge: -10 },
+          trail2: { pos: [0.0, 0.65, -0.25], quat: [-0.6149, 0, 0, 0.7886], size: 7.0, startRotZ: Math.PI, rotSpeedZ: 0.1047, row: 1, startColor: [1, 1, 1, 1], fudge: -10 },
+          particle: { pos: [0.0, 0.14, -0.08], quat: [-0.5840, 0, 0, 0.8117], count: 5, radius: 5.67, sizeMin: 0.4, sizeMax: 0.5, orbZ: -0.05, life: 5.0, rotZ: 2.8187, fudge: -69.64 },
+          stars: [
+            { pos: [0.0, -1.28, -0.73], quat: [-0.6149, 0, 0, 0.7886], maxP: 3, rate: 2.0, radius: 5.17, sizeMin: 0.8, sizeMax: 1.5, lifeMin: 15.0, lifeMax: 18.0, orbMin: -0.03, orbMax: -0.06, rotZ: 2.0385, fudge: -254.66 }
+          ]
+        },
+        note: "完全按 <code>LobbyCH0069.prefab</code> / <code>FX_LobbyCH0069</code> 原始参数驱动：挂载 <code>Halo_point</code>，偏移 <code>(3.16, -0.75)</code>、旋转 <code>-92.7°</code>；使用官方 3D 网格 <code>halo_01~03</code> 与 <code>halo_trail</code>、<code>FX_TEX_Halo_01/02</code> + <code>FX_TEX_Noise_03</code> 畸变着色器及 Ring Buffer 轨道星粒。"
+      },
+      CH0294: {
+        id: "CH0294",
+        name: "圣园未花（泳装）",
+        basePath: "CH0294_Mika_Swimsuit/",
+        skel: "CH0294_home.skel",
+        atlas: "CH0294_home.atlas",
+        officialFxDir: "official_fx/",
+        prefabLabel: "FX_LobbyCH00294_Halo",
+        trailTexFile: "FX_TEX_Halo_02a.png",
+        camera: { x: 9, y: 958, height: 1934, coverWidth: 3400, cropBias: 0.33, haloAnchor: [-46, 92] },
+        // Measured framing of the character plane, independent of the sky/horizon.
+        framing: { angle: 1.24, scale: 0.996, offsetY: 2, idlePhase: 2.24 },
+        haloCamera: { x: 20, y: 1290, height: 1880 },
+        bgSplitSlotName: "R_Wing_2",
+        splitSlotName: "FX_light_02",
+        patRadius: 340,
+        // URP profile values from PPPV_Lobby_CH0294, plus scene-specific display calibration.
+        ppv: {
+          ca: 0.10,
+          gammaW: 0.08810574,
+          gain: [0.99115187, 0.98794430, 1.0],
+          gainW: 0.0,
+          bloomStrength: 1.0,
+          // CH0294 has two pairs of overlapping Additive light cards in the atlas.
+          night: true,
+          lightOpacity: 0.068,
+          sceneFxLabel: "Shootingstar · Sea · Boke · PPV"
+        },
+        // Keep the original prefab transforms in the dedicated halo view.
+        haloPrefab: {
+          boneName: "Halo",
+          rootPos: [1.75, -0.18, 0.0],
+          rootQuat: [0.0, 0.0, -0.7236, 0.6902], // -92.7 deg around Z
+          halo1: { pos: [0.0, 0.35, 0.0], size: 3.0, mesh: "halo_02", startColor: [0.993, 0.958, 1.0, 1.0], fudge: 0 },
+          halo2: { pos: [0.0, 0.35, 0.0], size: 3.0, mesh: "halo_01", startColor: [0.993, 0.958, 1.0, 1.0], fudge: -20 },
+          halo3: { pos: [0.0, -0.60, 0.0], size: 2.01, mesh: "halo_03", startColor: [1, 1, 1, 1], fudge: -60 },
+          trail1: { pos: [0.0, 0.65, -0.25], quat: [-0.6149, 0, 0, 0.7886], size: 7.0, startRotZ: 0.0, rotSpeedZ: 0.1047, row: 0, startColor: [0.931, 0.929, 1.0, 1.0], fudge: -10 },
+          trail2: { pos: [0.0, 0.65, -0.25], quat: [-0.6149, 0, 0, 0.7886], size: 7.0, startRotZ: Math.PI, rotSpeedZ: 0.1047, row: 1, startColor: [0.931, 0.929, 1.0, 1.0], fudge: -10 },
+          particle: { phaseOffset: [0.40, -0.42, -0.25, -0.55, -1.12], billboardScale: 1.97,
+            pos: [0.0, -1.43, -0.62], quat: [-0.5911, 0, 0, 0.8066], count: 5, radius: 5.67, sizeMin: 0.4, sizeMax: 0.69, orbZ: -0.05, life: 5.0, rotZ: 2.8187, fudge: -69.64 },
+          stars: [
+            { phaseOffset: [0, -0.53, 0], pos: [0.0, -0.86, -0.59], quat: [-0.5878, 0, 0, 0.8090], maxP: 3, rate: 1.0, radius: 4.12, sizeMin: 0.8, sizeMax: 1.5, lifeMin: 15.0, lifeMax: 18.0, orbMin: -0.03, orbMax: -0.06, rotZ: 2.0385, fudge: -254.66 },
+            { pos: [0.0,  2.94,  0.43], quat: [-0.5926, 0, 0, 0.8055], maxP: 3, rate: 1.0, radius: 5.17, sizeMin: 0.8, sizeMax: 1.5, lifeMin: 15.0, lifeMax: 18.0, orbMin: -0.03, orbMax: -0.06, rotZ: 2.0385, fudge: -254.66 }
+          ]
+        },
+        note: "完全按 <code>LobbyCH0294.prefab</code> / <code>FX_LobbyCH00294_Halo</code> 原始参数驱动：挂载 <code>Halo</code> 骨骼，偏移 <code>(1.75, -0.18)</code>、旋转 <code>-92.7°</code>；使用官方粉蓝渐变拖尾贴图 <code>FX_TEX_Halo_02a</code> + <code>FX_TEX_Noise_03</code> 畸变着色器与双层星粒（<code>star_1</code> / <code>star_2</code>）。"
+      }
+    };
+
+    // =========================================================================
+    // Unity Left-Handed 3D Math Helpers (exact match to Unity Transform & ParticleSystem)
+    // =========================================================================
+    function quatMul(a, b) {
+      const ax = a[0], ay = a[1], az = a[2], aw = a[3];
+      const bx = b[0], by = b[1], bz = b[2], bw = b[3];
+      return [
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+        aw * bw - ax * bx - ay * by - az * bz
+      ];
+    }
+
+    // Unity Quaternion.Euler(rx, ry, rz) in radians = qY(ry) * qX(rx) * qZ(rz)
+    function quatFromUnityEulerRad(rx, ry, rz) {
+      const qx = [Math.sin(rx * 0.5), 0, 0, Math.cos(rx * 0.5)];
+      const qy = [0, Math.sin(ry * 0.5), 0, Math.cos(ry * 0.5)];
+      const qz = [0, 0, Math.sin(rz * 0.5), Math.cos(rz * 0.5)];
+      return quatMul(quatMul(qy, qx), qz);
+    }
+
+    function quatRotateVec3(q, v) {
+      const qx = q[0], qy = q[1], qz = q[2], qw = q[3];
+      const vx = v[0], vy = v[1], vz = v[2];
+      // t = 2 * cross(q.xyz, v)
+      const tx = 2 * (qy * vz - qz * vy);
+      const ty = 2 * (qz * vx - qx * vz);
+      const tz = 2 * (qx * vy - qy * vx);
+      return [
+        vx + qw * tx + (qy * tz - qz * ty),
+        vy + qw * ty + (qz * tx - qx * tz),
+        vz + qw * tz + (qx * ty - qy * tx)
+      ];
+    }
+
+    function evalCurve(pts, t) {
+      if (!pts.length) return 1;
+      if (t <= pts[0][0]) return pts[0][1];
+      if (t >= pts[pts.length - 1][0]) return pts[pts.length - 1][1];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const t0 = pts[i][0], t1 = pts[i + 1][0];
+        if (t >= t0 && t <= t1) {
+          const f = (t - t0) / Math.max(1e-6, t1 - t0);
+          return pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f;
+        }
+      }
+      return pts[pts.length - 1][1];
+    }
+
+    // Exact Unity ColorOverLifetime curve extracted from halo1/2/3/trail1/2/particle:
+    // [[0.126, 0.82], [0.489, 0.84], [0.87, 0.82]]
+    function evalHaloBreath(u) {
+      if (u <= 0.126) return 0.82;
+      if (u <= 0.489) return 0.82 + 0.02 * ((u - 0.126) / (0.489 - 0.126));
+      if (u <= 0.870) return 0.84 - 0.02 * ((u - 0.489) / (0.870 - 0.489));
+      return 0.82;
+    }
+
+    // Exact Unity SizeOverLifetime curve extracted from star / star_1 / star_2 (21 keyframes!)
+    const STAR_SIZE_CURVE = [
+      [0.0, 0.0], [0.051, 1.0], [0.105, 0.8057], [0.159, 0.9951], [0.218, 0.8065],
+      [0.279, 0.9951], [0.337, 0.8124], [0.386, 1.0], [0.438, 0.8327], [0.505, 0.9951],
+      [0.559, 0.8294], [0.623, 0.9951], [0.662, 0.8393], [0.708, 1.0], [0.753, 0.8492],
+      [0.793, 1.0], [0.836, 0.8536], [0.877, 1.0], [0.902, 0.8672], [0.941, 1.0],
+      [0.968, 0.8462], [1.0, 0.0]
+    ];
+
+    // =========================================================================
+    // Exact Disassembled Official DSFX WebGL Shaders (verified via D3DDisassemble):
+    //   1. DSFX/FX_SHADER_AlphaBlend_Add  (Blend One OneMinusSrcAlpha)
+    //   2. DSFX/FX_SHADER_Step_Distort_0  (Blend One OneMinusSrcAlpha + _UV_Add_Use=1)
+    //   3. DSFX/FX_SHADER_Step_0_MXChar   (Blend SrcAlpha OneMinusSrcAlpha + ge(maskLin, 0.0279))
+    // =========================================================================
+    const VS_OFFICIAL_FX = `
+      attribute vec2 a_pos;
+      attribute vec2 a_uv;
+      uniform mat4 u_mvp;
+      varying vec2 v_uv;
+      void main() {
+        v_uv = a_uv;
+        gl_Position = u_mvp * vec4(a_pos, 0.0, 1.0);
+      }
+    `;
+
+    // 1. DSFX/FX_SHADER_AlphaBlend_Add (exact DXBC: Blend One OneMinusSrcAlpha, premultiplied HDR!)
+    const FS_HALO_MAT01 = `
+      precision mediump float;
+      varying vec2 v_uv;
+      uniform sampler2D u_tex;
+      uniform vec4 u_color;  // Linear RGB gain + alpha
+      uniform vec4 u_uvRect; // (u0, v0, uScale, vScale)
+      void main() {
+        vec2 uv = u_uvRect.xy + v_uv * u_uvRect.zw;
+        vec4 tex = texture2D(u_tex, uv);
+        float a = clamp(tex.a * u_color.a, 0.0, 1.0);
+        // sRGB texture -> Linear -> multiply by official linear _Color (1.498) * breath^2.2
+        vec3 lin = pow(max(tex.rgb, vec3(0.0)), vec3(2.2)) * u_color.rgb;
+        // Preserve HDR values > 1.0 inside RGBA16F scene buffer for authentic URP Bloom
+        vec3 col = pow(min(lin, vec3(1.0)), vec3(1.0 / 2.2)) + max(lin - vec3(1.0), vec3(0.0)) * 0.60;
+        // Exact DXBC (Blend One OneMinusSrcAlpha): o.rgb = col * alpha, o.a = saturate(alpha)
+        gl_FragColor = vec4(col * a, a);
+      }
+    `;
+
+    // 2. DSFX/FX_SHADER_Step_Distort_0 (exact disassembled DXBC!)
+    //    Official DXBC instructions verified from FX_MAT_Halo_02 / FX_MAT_Halo_02a:
+    //      v1       = TextureSheet 1x2 UV: (u, rowOffset + v * 0.5)
+    //      dUv      = (v1.x * 3.0 - time * 0.04, v1.y * -0.5 + 1.05)
+    //      nLin     = pow(FX_TEX_Noise_03(dUv).rg, 2.2)   // m_ColorSpace = 1 (sRGB -> Linear 0.076..0.369)
+    //      dist     = nLin * (-1.0, -0.5)                 // _Distortion_Power_X, _Distortion_Power_Y
+    //      uvAdd    = 0.7 * v1.x                          // _UV_Add_Use = 1, _UV_Add_TilingOffset = (0.7, 0, 0, 0)
+    //      uvMain   = v1 * (1.3, 1.0) + dist * uvAdd      // _Tex_Main_ST = (1.3, 1.0, 0, 0), wrap = Clamp
+    const FS_HALO_MAT02 = `
+      precision mediump float;
+      varying vec2 v_uv;
+      uniform sampler2D u_main;
+      uniform sampler2D u_distort;
+      uniform float u_time;
+      uniform float u_rowOffset; // 0.5 for trail1 (top), 0.0 for trail2 (bottom)
+      uniform vec4 u_color;      // Linear RGB gain + alpha
+      void main() {
+        vec2 v1 = vec2(v_uv.x, u_rowOffset + v_uv.y * 0.5);
+        vec2 dUv = vec2(v1.x * 3.0 - u_time * 0.04, v1.y * -0.5 + 1.05);
+        vec2 nLin = pow(max(texture2D(u_distort, dUv).rg, vec2(0.0)), vec2(2.2));
+        vec2 dist = nLin * vec2(-1.0, -0.5);
+        float uvAdd = 0.7 * v1.x;
+        vec2 uvMain = vec2(v1.x * 1.3 + dist.x * uvAdd, v1.y + dist.y * uvAdd);
+        // Official Clamp wrapU/wrapV; keep safely within own row's transparent border (top cloud V:0.584..0.95, bot V:0.114..0.396)
+        float vMin = u_rowOffset + 0.002;
+        float vMax = u_rowOffset + 0.498;
+        vec4 tex = texture2D(u_main, vec2(clamp(uvMain.x, 0.0, 1.0), clamp(uvMain.y, vMin, vMax)));
+        float a = clamp(tex.a * u_color.a, 0.0, 1.0);
+        vec3 lin = pow(max(tex.rgb, vec3(0.0)), vec3(2.2)) * u_color.rgb;
+        vec3 col = pow(min(lin, vec3(1.0)), vec3(1.0 / 2.2)) + max(lin - vec3(1.0), vec3(0.0)) * 0.60;
+        gl_FragColor = vec4(col * a, a);
+      }
+    `;
+
+    // 3. DSFX/FX_SHADER_Step_0_MXChar (exact disassembled DXBC!)
+    //    ge r0.x, pow(mask.r, 2.2), CustomData.vector0_0 (0.0279 active -> 1.0 dissolve)
+    //    No fake aura or white-mix; soft anime glow comes from real URP HDR Bloom!
+    const FS_HALO_STAR = `
+      precision mediump float;
+      varying vec2 v_uv;
+      uniform sampler2D u_mask;
+      uniform vec4 u_color;  // Linear HDR RGB (_Color = 2.1185 * ColorOverLifetime) + alpha
+      uniform float u_step;  // Official CustomData.vector0_0 linear step threshold (0.0279 -> 1.0)
+      void main() {
+        vec2 uv = vec2(v_uv.x * 0.5, v_uv.y * 0.5);
+        float maskLin = pow(max(texture2D(u_mask, uv).r, 0.0), 2.2);
+        // Exact DXBC hard step with minimal sub-pixel AA edge
+        float stepMask = smoothstep(u_step - 0.006, u_step + 0.006, maskLin);
+        float a = clamp(stepMask * u_color.a, 0.0, 1.0);
+        if (a <= 0.001) discard;
+        vec3 lin = u_color.rgb;
+        // Retain HDR > 1.0 energy to drive real URP Bloom
+        vec3 col = pow(min(lin, vec3(1.0)), vec3(1.0 / 2.2)) + max(lin - vec3(1.0), vec3(0.0)) * 0.50;
+        gl_FragColor = vec4(col, a);
+      }
+    `;
+
+    // 4. Scene FX accumulate linear radiance with (ONE, ONE); never add to coverage.
+    // Billboard batches carry color per vertex. The flare mesh instead uses
+    // a constant attribute so its original position/UV layout stays untouched.
+    const VS_SCENE_ADD = `
+      attribute vec2 a_pos;
+      attribute vec2 a_uv;
+      attribute vec4 a_color;
+      uniform mat4 u_mvp;
+      varying vec2 v_uv;
+      varying mediump vec4 v_color;
+      void main() {
+        v_uv = a_uv;
+        v_color = a_color;
+        gl_Position = u_mvp * vec4(a_pos, 0.0, 1.0);
+      }
+    `;
+    const FS_SCENE_ADD = `
+      #ifdef GL_FRAGMENT_PRECISION_HIGH
+        precision highp float;
+      #else
+        precision mediump float;
+      #endif
+      varying vec2 v_uv;
+      uniform sampler2D u_tex;
+      uniform vec4 u_uvRect;   // (u0, v0, uScale, vScale)
+      varying mediump vec4 v_color;
+      uniform float u_mode;    // 0 black-background sprite, 1 alpha flare, 2 bokeh atlas
+      uniform float u_floor;   // Small black floor subtraction (e.g. 0.015 for FX_Dirt_01_F_01)
+      void main() {
+        vec2 uv = u_uvRect.xy + v_uv * u_uvRect.zw;
+        vec4 tex = texture2D(u_tex, uv);
+        vec3 base = max(tex.rgb - vec3(u_floor), vec3(0.0));
+        vec3 lin = pow(base, vec3(2.2)) * ((u_mode > 0.5) ? tex.a : 1.0);
+        if (u_mode > 1.5) {
+          // Preserve the soft edge of the defocused atlas lens, but give
+          // its interior the flat illumination of an out-of-focus disk.
+          float r = length(v_uv - vec2(0.5));
+          float pupil = 1.0 - smoothstep(0.218, 0.278, r);
+          lin = mix(lin, vec3(0.28 * pupil), 0.72);
+        }
+        lin *= v_color.rgb * v_color.a;
+        gl_FragColor = vec4(lin, 0.0);
+      }
+    `;
+
+    const FS_STARLINE_MASKED = `
+      #ifdef GL_FRAGMENT_PRECISION_HIGH
+        precision highp float;
+      #else
+        precision mediump float;
+      #endif
+      varying vec2 v_uv;
+      uniform sampler2D u_main;
+      uniform sampler2D u_mask;
+      uniform vec4 u_color; // pow(startColor, 2.2) * material gain, colOverLife
+      uniform float u_mode; // 0 trail, 1 glow, 2 distant streak, 3 hot filament
+      void main() {
+        vec3 lin;
+        if (u_mode < 0.5 || u_mode > 1.5) {
+          // test01a: Trail_Flare_01h + Grad_02h. Only mask V repeats.
+          vec2 uvMain = clamp(vec2(-v_uv.x + 1.20, v_uv.y * 0.5 + 0.25), 0.0, 1.0);
+          vec2 uvMask = vec2(clamp(-v_uv.x + 1.10, 0.0, 1.0), fract(v_uv.y));
+          vec4 r2 = texture2D(u_main, uvMain);
+          vec4 r0 = texture2D(u_mask, uvMask);
+          lin = pow(r2.rgb, vec3(2.2)) * r2.a * pow(r0.r, 2.2);
+          // The additional streak layers taper at their mesh boundaries.
+          if (u_mode > 2.5) {
+            // A sub-streak near the tip, not a second bright segment mid-tail.
+            lin *= (0.67 + 0.34 * smoothstep(0.74, 1.0, v_uv.x));
+            lin *= 1.0 - smoothstep(0.948, 1.0, v_uv.x);
+          } else if (u_mode > 1.5) {
+            float y = (v_uv.y - 0.5) * 6.2;
+            lin *= exp(-y * y) * (1.0 - smoothstep(0.979, 1.0, v_uv.x));
+          }
+        } else {
+          // test01d: Glow_Trail_01a + Gra_W_05Clamp. _RGBRGBA == 0 squares linear RGB.
+          vec2 uvMain = clamp(vec2(-6.0 * v_uv.x + 5.9, v_uv.y), 0.0, 1.0);
+          vec2 uvMask = clamp(vec2(-v_uv.x + 1.02, v_uv.y), 0.0, 1.0);
+          vec3 tM = pow(texture2D(u_main, uvMain).rgb, vec3(2.2));
+          float mK = pow(texture2D(u_mask, uvMask).r, 2.2);
+          lin = (tM * tM) * mK;
+        }
+        lin *= u_color.rgb * u_color.a;
+        gl_FragColor = vec4(lin, 0.0);
+      }
+    `;
+
+    // 5. URP: linear scene, five-level Bloom, Panini, chromatic aberration and grading.
+    const VS_POST_QUAD = `
+      attribute vec2 a_pos;
+      varying vec2 v_uv;
+      void main() {
+        v_uv = a_pos * 0.5 + 0.5;
+        gl_Position = vec4(a_pos, 0.0, 1.0);
+      }
+    `;
+
+    const POST_PRECISION = `
+      #ifdef GL_FRAGMENT_PRECISION_HIGH
+        precision highp float;
+        precision highp sampler2D;
+      #else
+        precision mediump float;
+        precision mediump sampler2D;
+      #endif
+      varying vec2 v_uv;
+    `;
+
+    // Spine and the existing halo write display RGB. Convert only at pass boundaries
+    // so the original straight-alpha draws never blend into a linear target.
+    const FS_SCENE_TRANSFER = `${POST_PRECISION}
+      uniform sampler2D u_tex;
+      uniform float u_exponent;
+      uniform vec2 u_footprint;
+      void main() {
+        vec4 c;
+        if (u_footprint.x > 0.0) {
+          vec2 a = u_footprint, b = vec2(a.x, -a.y);
+          c = 0.25 * (texture2D(u_tex, v_uv + a) + texture2D(u_tex, v_uv - a)
+                    + texture2D(u_tex, v_uv + b) + texture2D(u_tex, v_uv - b));
+        } else {
+          c = texture2D(u_tex, v_uv);
+        }
+        gl_FragColor = vec4(pow(max(c.rgb, vec3(0.0)), vec3(u_exponent)), c.a);
+      }
+    `;
+
+    const FS_BLOOM_DOWN = `${POST_PRECISION}
+      uniform sampler2D u_tex;
+      uniform vec2 u_texel;
+      uniform float u_prefilter; // -1 defocus, 0 normal downsample, 1 Bloom prefilter
+      vec3 tap(float x, float y) {
+        return texture2D(u_tex, v_uv + vec2(x, y) * u_texel).rgb;
+      }
+      void main() {
+        // 13 bilinear taps: overlapping box filters with unit total weight.
+        // Filter before thresholding so subpixel flares don't blink between texels.
+        vec3 c = 0.125 * (tap(0.0, 0.0) +
+                 tap(-1.0, -1.0) + tap(1.0, -1.0) + tap(-1.0, 1.0) + tap(1.0, 1.0));
+        c += 0.0625 * (tap(-2.0, 0.0) + tap(2.0, 0.0) + tap(0.0, -2.0) + tap(0.0, 2.0));
+        c += 0.03125 * (tap(-2.0, -2.0) + tap(2.0, -2.0) + tap(-2.0, 2.0) + tap(2.0, 2.0));
+        if (u_prefilter > 0.5) {
+          const float threshold = 1.0;
+          const float knee = 0.5;
+          float br = max(c.r, max(c.g, c.b));
+          float soft = clamp(br - threshold + knee, 0.0, 2.0 * knee);
+          soft = soft * soft / (4.0 * knee);
+          c *= min(max(soft, br - threshold), 3.5) / max(br, 0.0001);
+        } else if (u_prefilter < -0.5) {
+          // Sky only: bright defocused highlights lose chroma towards the
+          // white point. Leave the faint violet wake and dark sky alone.
+          float peak = max(c.r, max(c.g, c.b));
+          float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          c = mix(c, vec3(luma), 0.32 * smoothstep(0.8, 1.4, peak));
+          // A soft shoulder keeps the four arms distinct from the hot core.
+          c /= 1.0 + 0.064 * max(peak - 1.75, 0.0);
+        }
+        gl_FragColor = vec4(c, 1.0);
+      }
+    `;
+
+    const FS_BLOOM_UP = `${POST_PRECISION}
+      uniform sampler2D u_tex;
+      uniform sampler2D u_high;
+      uniform vec2 u_texel;
+      vec3 tap(float x, float y) {
+        return texture2D(u_tex, v_uv + vec2(x, y) * u_texel).rgb;
+      }
+      void main() {
+        // Separable [1 2 1] tent in low-mip texels; no energy gain per level.
+        vec3 lowMip = 4.0 * tap(0.0, 0.0);
+        lowMip += 2.0 * (tap(-1.0, 0.0) + tap(1.0, 0.0) + tap(0.0, -1.0) + tap(0.0, 1.0));
+        lowMip += tap(-1.0, -1.0) + tap(1.0, -1.0) + tap(-1.0, 1.0) + tap(1.0, 1.0);
+        lowMip *= 0.0625;
+        vec3 highMip = texture2D(u_high, v_uv).rgb;
+        const float scatter = 0.65;
+        gl_FragColor = vec4(mix(highMip, lowMip, scatter), 1.0);
+      }
+    `;
+
+    const FS_URP_COMPOSITE = `${POST_PRECISION}
+      uniform sampler2D u_tex;
+      uniform sampler2D u_bloom;
+      uniform float u_bloomInt;
+      uniform float u_ca;
+      uniform vec3 u_gain;
+      uniform float u_invGamma;
+      uniform vec2 u_viewExtents;
+      uniform float u_enabled;
+      uniform float u_night;
+
+      // Project the view corner onto the cylinder, then fit both axes uniformly.
+      vec2 CalcCropExtents(vec2 extent, float d) {
+        float hyp = sqrt(1.0 + extent.x * extent.x);
+        return extent * ((1.0 + d) / (1.0 + d * hyp));
+      }
+      vec2 Panini_Generic(vec2 viewPos, float d) {
+        // Inverse cylinder projection. Positive root; at d=1 the scale is 4/(4-x^2).
+        float a = 1.0 + d;
+        float xx = viewPos.x * viewPos.x;
+        float root = sqrt(a * a + (1.0 - d * d) * xx);
+        return viewPos * ((a + d * root) / (a * a - d * d * xx));
+      }
+      vec2 paniniUV(vec2 uv) {
+        const float distance = 1.0;
+        const float cropToFit = 1.0;
+        vec2 ratios = CalcCropExtents(u_viewExtents, distance) / u_viewExtents;
+        float fit = mix(1.0, min(1.0, min(ratios.x, ratios.y)), cropToFit);
+        vec2 view = (uv * 2.0 - 1.0) * u_viewExtents * fit;
+        vec2 ndc = Panini_Generic(view, distance) / u_viewExtents;
+        return clamp(ndc * 0.5 + 0.5, 0.0, 1.0);
+      }
+      vec3 LiftGammaGain(vec3 linearRGB) {
+        // Both profiles have neutral lift and achromatic gamma.
+        const vec3 lift = vec3(0.0);
+        return pow(max(linearRGB * u_gain + lift, vec3(0.0)), vec3(u_invGamma));
+      }
+      void main() {
+        vec3 lin;
+        if (u_enabled > 0.5) {
+          vec2 uv = paniniUV(v_uv);
+          // URP UberPost: red at the original position, green/blue step inward.
+          vec2 radial = 2.0 * v_uv - 1.0;
+          // Limit peripheral channel separation on the night profile's thin silhouettes.
+          vec2 delta = -radial * dot(radial, radial) * (0.05 * u_ca / 3.0) * mix(1.0, 0.14, u_night);
+          lin.r = texture2D(u_tex, uv).r;
+          lin.g = texture2D(u_tex, paniniUV(v_uv + delta)).g;
+          lin.b = texture2D(u_tex, paniniUV(v_uv + 2.0 * delta)).b;
+          if (u_bloomInt > 0.0) lin += texture2D(u_bloom, uv).rgb * u_bloomInt;
+          lin = LiftGammaGain(lin * mix(1.0, 0.94, u_night));
+          // Recover shadow contrast lost in lifting the gamma of the night sky.
+          vec3 toe = vec3(0.005, 0.003, 0.005);
+          lin -= u_night * (1.0 - smoothstep(0.05, 0.52, lin)) * toe * lin / (lin + toe);
+          // Cool the pale highlights without lifting the blue sky or clipping flares.
+          if (u_night > 0.5) {
+            float light = dot(lin, vec3(0.2126, 0.7152, 0.0722));
+            float high = smoothstep(0.46, 0.67, light);
+            float rose = smoothstep(0.15, 0.25, lin.r - lin.g - max(0.0, lin.b - lin.r) * 0.42);
+            lin += rose * (1.0 - high) * vec3(0.022, 0.018, 0.013);
+            lin += high * (1.0 - smoothstep(0.78, 1.0, light)) * vec3(-0.003, -0.019, 0.021);
+          }
+          // A later knee keeps the cool rim lights distinct from the midtones.
+          float knee = mix(0.60, 0.73, u_night);
+          vec3 excess = max(lin - knee, vec3(0.0));
+          vec3 mapped = min(lin, vec3(knee)) + excess / (1.0 + excess / (1.0 - knee));
+          // Retain some of the original hue in bright hair, halos and flares.
+          float peak = max(lin.r, max(lin.g, lin.b));
+          float scale = max(mapped.r, max(mapped.g, mapped.b)) / max(peak, 0.0001);
+          // The high-energy centers of stars approach white, not saturated violet.
+          float retainHue = 0.35 * (1.0 - u_night * smoothstep(1.0, 2.8, peak));
+          lin = mix(mapped, lin * scale, retainHue);
+        } else {
+          lin = texture2D(u_tex, v_uv).rgb;
+        }
+        gl_FragColor = vec4(pow(clamp(lin, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+      }
+    `;
+
+    // =========================================================================
+    // 1:1 Official Unity ParticleSystem & Mesh Halo Renderer
+    // =========================================================================
+    class OfficialMikaHaloFX {
+      constructor(gl) {
+        this.gl = gl;
+        this.time = 0;
+        this.progMat01 = this._compile(VS_OFFICIAL_FX, FS_HALO_MAT01);
+        this.progMat02 = this._compile(VS_OFFICIAL_FX, FS_HALO_MAT02);
+        this.progStar  = this._compile(VS_OFFICIAL_FX, FS_HALO_STAR);
+
+        this.vbo = gl.createBuffer();
+        this.ibo = gl.createBuffer();
+        this.cache = {};
+        this.activeAssets = null;
+        this.particlesState = null;
+
+        this._quadIdx = new Uint16Array([0, 1, 2, 0, 2, 3]);
+        this._quadVerts = new Float32Array(4 * 4);
+      }
+
+      _compile(vsSrc, fsSrc) {
+        const gl = this.gl;
+        const make = (type, src) => {
+          const s = gl.createShader(type);
+          gl.shaderSource(s, src);
+          gl.compileShader(s);
+          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+            throw new Error("Official Halo Shader Error: " + gl.getShaderInfoLog(s));
+          }
+          return s;
+        };
+        const p = gl.createProgram();
+        gl.attachShader(p, make(gl.VERTEX_SHADER, vsSrc));
+        gl.attachShader(p, make(gl.FRAGMENT_SHADER, fsSrc));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+          throw new Error("Official Halo Link Error: " + gl.getProgramInfoLog(p));
+        }
+        return {
+          program: p,
+          a_pos: gl.getAttribLocation(p, "a_pos"),
+          a_uv: gl.getAttribLocation(p, "a_uv"),
+          u_mvp: gl.getUniformLocation(p, "u_mvp"),
+          u_tex: gl.getUniformLocation(p, "u_tex"),
+          u_main: gl.getUniformLocation(p, "u_main"),
+          u_distort: gl.getUniformLocation(p, "u_distort"),
+          u_mask: gl.getUniformLocation(p, "u_mask"),
+          u_color: gl.getUniformLocation(p, "u_color"),
+          u_uvRect: gl.getUniformLocation(p, "u_uvRect"),
+          u_time: gl.getUniformLocation(p, "u_time"),
+          u_rowOffset: gl.getUniformLocation(p, "u_rowOffset"),
+          u_step: gl.getUniformLocation(p, "u_step")
+        };
+      }
+
+      _loadTex(url, repeat) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => {
+            const gl = this.gl;
+            const tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+            // Flip Y on upload so v=0 is bottom and v=1 is top (exact match to Unity UVs!)
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); // Immediately restore for Spine!
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            const wrap = repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+            resolve({ tex, width: img.width, height: img.height });
+          };
+          img.onerror = () => reject(new Error("Failed to load official FX texture: " + url));
+          img.src = url;
+        });
+      }
+
+      async loadForCharacter(cfg) {
+        if (this.cache[cfg.id]) {
+          this.activeAssets = this.cache[cfg.id];
+          this._initParticleInstances(cfg.haloPrefab);
+          return;
+        }
+        const dir = cfg.basePath + cfg.officialFxDir;
+        const [meshesJson, texHalo01, texHalo02, texNoise03, texStarMask] = await Promise.all([
+          fetch(dir + "official_halo_meshes.json").then(r => {
+            if (!r.ok) throw new Error("Failed to load official_halo_meshes.json");
+            return r.json();
+          }),
+          this._loadTex(dir + "FX_TEX_Halo_01.png", false),
+          this._loadTex(dir + cfg.trailTexFile, false),
+          this._loadTex(dir + "FX_TEX_Noise_03.png", true),
+          this._loadTex(dir + "FX_TEX_CH0069_Halo_01.png", false)
+        ]);
+
+        // Precompute flat Float32Arrays & Uint16Arrays for each official 3D mesh
+        const meshes = {};
+        for (const [name, m] of Object.entries(meshesJson)) {
+          meshes[name] = {
+            pos: new Float32Array(m.pos),
+            uv: new Float32Array(m.uv),
+            idx: new Uint16Array(m.idx),
+            vCount: m.pos.length / 3,
+            projBuf: new Float32Array((m.pos.length / 3) * 4) // interleaved [x, y, u, v]
+          };
+        }
+
+        const bundle = { meshes, texHalo01, texHalo02, texNoise03, texStarMask };
+        this.cache[cfg.id] = bundle;
+        this.activeAssets = bundle;
+        this._initParticleInstances(cfg.haloPrefab);
+      }
+
+      _initParticleInstances(prefab) {
+        // Deterministic pleasant seeded RNG matching Unity's prewarmed circular distribution
+        let seed = 69294;
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+
+        // 1. Official Ring-Buffer orbiting pink-outlined circles (`particle`: 5 persistent dots on exact rim rThick=0)
+        const pCfg = prefab.particle;
+        const dots = [];
+        for (let i = 0; i < pCfg.count; i++) {
+          const ang = (i / pCfg.count) * Math.PI * 2 + (rand() - 0.5) * 0.45;
+          dots.push({
+            angle: ang + (pCfg.phaseOffset?.[i] || 0.0),
+            radius: pCfg.radius, // Exact official ShapeModule radiusThickness = 0.0
+            size: pCfg.sizeMin + rand() * (pCfg.sizeMax - pCfg.sizeMin),
+            phase: rand(),
+            life: pCfg.life,
+            orbZ: pCfg.orbZ,
+            rotZ: pCfg.rotZ
+          });
+        }
+
+        // 2. Official prewarmed twinkling 4-point cross stars (`star` / `star_1` & `star_2` on exact rim rThick=0)
+        const starGroups = prefab.stars.map((sCfg, gIdx) => {
+          const list = [];
+          for (let i = 0; i < sCfg.maxP; i++) {
+            const life = sCfg.lifeMin + rand() * (sCfg.lifeMax - sCfg.lifeMin);
+            const age = ((i + 0.25 + gIdx * 0.31) / sCfg.maxP) * life;
+            // Distribute around the tilted perimeter ring (starting on left/upper-left & right sides)
+            const ang = Math.PI * 0.85 + (i / sCfg.maxP) * Math.PI * 2 + gIdx * 1.1 + (sCfg.phaseOffset?.[i] || 0.0);
+            list.push({
+              age,
+              life,
+              angle: ang,
+              radius: sCfg.radius, // Exact official ShapeModule radiusThickness = 0.0
+              size: sCfg.sizeMin + rand() * (sCfg.sizeMax - sCfg.sizeMin),
+              orbZ: sCfg.orbMin + rand() * (sCfg.orbMax - sCfg.orbMin),
+              rotZ: sCfg.rotZ
+            });
+          }
+          return { cfg: sCfg, list, rand };
+        });
+
+        this.particlesState = { dots, starGroups };
+      }
+
+      update(dt) {
+        this.time += dt;
+        if (!this.particlesState) return;
+        for (const d of this.particlesState.dots) {
+          d.angle += d.orbZ * dt;
+          d.phase = (d.phase + dt / d.life) % 1.0;
+        }
+        for (const sg of this.particlesState.starGroups) {
+          for (const st of sg.list) {
+            st.age += dt;
+            st.angle += st.orbZ * dt;
+            if (st.age >= st.life) {
+              st.age -= st.life;
+              st.angle = sg.rand() * Math.PI * 2;
+              st.radius = sg.cfg.radius;
+              st.size = sg.cfg.sizeMin + sg.rand() * (sg.cfg.sizeMax - sg.cfg.sizeMin);
+            }
+          }
+        }
+      }
+
+      // Transform a 3D point in `root` local Unity coordinates directly into Spine 2D world coordinates
+      _rootToSpine(rx, ry, rz, rootCtx) {
+        // Apply root local rotation (rootQuat) + rootPos, then bone 2D transform * 100 * userScale
+        const rv = quatRotateVec3(rootCtx.rootQuat, [rx, ry, rz]);
+        const bx = (rv[0] + rootCtx.rootPos[0]) * 100.0 * rootCtx.scaleMul;
+        const by = (rv[1] + rootCtx.rootPos[1]) * 100.0 * rootCtx.scaleMul;
+        // Apply Spine bone 2x2 matrix (a, b, c, d) + (worldX, worldY) + user offset
+        const wx = rootCtx.bone.worldX + rootCtx.bone.a * bx + rootCtx.bone.b * by + rootCtx.extraOffX;
+        const wy = rootCtx.bone.worldY + rootCtx.bone.c * bx + rootCtx.bone.d * by + rootCtx.extraOffY;
+        return [wx, wy];
+      }
+
+      _bindInterleaved(prog) {
+        const gl = this.gl;
+        gl.enableVertexAttribArray(prog.a_pos);
+        gl.vertexAttribPointer(prog.a_pos, 2, gl.FLOAT, false, 16, 0);
+        gl.enableVertexAttribArray(prog.a_uv);
+        gl.vertexAttribPointer(prog.a_uv, 2, gl.FLOAT, false, 16, 8);
+      }
+
+      _drawOfficialMesh(meshName, childPos, childQuat, partScale, partQuat, prog, mvp, rootCtx) {
+        const m = this.activeAssets.meshes[meshName];
+        if (!m) return;
+        const gl = this.gl;
+        const pos = m.pos, uv = m.uv, out = m.projBuf;
+        const vCount = m.vCount;
+
+        for (let i = 0; i < vCount; i++) {
+          const vx = pos[i * 3] * partScale;
+          const vy = pos[i * 3 + 1] * partScale;
+          const vz = pos[i * 3 + 2] * partScale;
+          // 1. Particle local 3D rotation
+          const pv = quatRotateVec3(partQuat, [vx, vy, vz]);
+          // 2. Child Transform local rotation + position (relative to `root`)
+          const cv = childQuat ? quatRotateVec3(childQuat, pv) : pv;
+          const rx = cv[0] + childPos[0];
+          const ry = cv[1] + childPos[1];
+          const rz = cv[2] + childPos[2];
+          // 3. Project through `root` -> Spine bone -> Spine 2D world coords
+          const sw = this._rootToSpine(rx, ry, rz, rootCtx);
+          const o = i * 4;
+          out[o]     = sw[0];
+          out[o + 1] = sw[1];
+          out[o + 2] = uv[i * 2];
+          out[o + 3] = uv[i * 2 + 1];
+        }
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+        gl.bufferData(gl.ARRAY_BUFFER, out, gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.DYNAMIC_DRAW);
+        this._bindInterleaved(prog);
+        gl.uniformMatrix4fv(prog.u_mvp, false, mvp);
+        gl.drawElements(gl.TRIANGLES, m.idx.length, gl.UNSIGNED_SHORT, 0);
+        gl.disableVertexAttribArray(prog.a_pos);
+        gl.disableVertexAttribArray(prog.a_uv);
+      }
+
+      _drawBillboard(cx, cy, worldSize, rotRad, prog, mvp) {
+        const gl = this.gl;
+        const h = worldSize * 0.5;
+        const c = Math.cos(rotRad), s = Math.sin(rotRad);
+        const corners = [[-h, -h, 0, 0], [h, -h, 1, 0], [h, h, 1, 1], [-h, h, 0, 1]];
+        const v = this._quadVerts;
+        for (let i = 0; i < 4; i++) {
+          const lx = corners[i][0], ly = corners[i][1];
+          const o = i * 4;
+          v[o]     = cx + lx * c - ly * s;
+          v[o + 1] = cy + lx * s + ly * c;
+          v[o + 2] = corners[i][2];
+          v[o + 3] = corners[i][3];
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+        gl.bufferData(gl.ARRAY_BUFFER, v, gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this._quadIdx, gl.DYNAMIC_DRAW);
+        this._bindInterleaved(prog);
+        gl.uniformMatrix4fv(prog.u_mvp, false, mvp);
+        gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+        gl.disableVertexAttribArray(prog.a_pos);
+        gl.disableVertexAttribArray(prog.a_uv);
+      }
+
+      render(mvp, bone, cfg, opts) {
+        if (!opts.enabled || !this.activeAssets || !this.particlesState || !bone) return;
+        const gl = this.gl;
+        const pf = cfg.haloPrefab;
+        const boneScale = (Math.abs(bone.getWorldScaleX()) + Math.abs(bone.getWorldScaleY())) * 0.5;
+        const rootCtx = {
+          bone,
+          rootPos: pf.rootPos,
+          rootQuat: pf.rootQuat,
+          scaleMul: opts.scaleMul,
+          extraOffX: opts.offX * boneScale,
+          extraOffY: opts.offY * boneScale
+        };
+
+        gl.enable(gl.BLEND);
+        gl.disable(gl.CULL_FACE);
+        // Exact disassembled DXBC blend mode for FX_SHADER_AlphaBlend_Add & FX_SHADER_Step_Distort_0:
+        // Blend One OneMinusSrcAlpha (premultiplied alpha + HDR additive edge glow!)
+        gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+        // Unity Linear Color Space: ColorOverLifetime (0.82..0.84 sRGB -> 0.646..0.681 linear) * _Color (1.498 linear)
+        const breath = evalHaloBreath((this.time % 4.0) / 4.0);
+        const mat01GainLin = 1.498039 * Math.pow(breath, 2.2) * opts.brightness;
+        const qOrb = quatFromUnityEulerRad(-Math.PI * 0.5, 0.0, Math.PI); // Official rotX=-90, rotY=0, rotZ=180
+
+        const drawHaloMeshNode = (node) => {
+          const p = this.progMat01;
+          gl.useProgram(p.program);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, this.activeAssets.texHalo01.tex);
+          gl.uniform1i(p.u_tex, 0);
+          gl.uniform4f(p.u_uvRect, 0.0, 0.0, 1.0, 1.0);
+          const sc = node.startColor;
+          gl.uniform4f(
+            p.u_color,
+            Math.pow(sc[0], 2.2) * mat01GainLin,
+            Math.pow(sc[1], 2.2) * mat01GainLin,
+            Math.pow(sc[2], 2.2) * mat01GainLin,
+            sc[3]
+          );
+          this._drawOfficialMesh(node.mesh, node.pos, null, node.size, qOrb, p, mvp, rootCtx);
+        };
+
+        const drawTrailNode = (node) => {
+          const p = this.progMat02;
+          gl.useProgram(p.program);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, this.activeAssets.texHalo02.tex);
+          gl.uniform1i(p.u_main, 0);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, this.activeAssets.texNoise03.tex);
+          gl.uniform1i(p.u_distort, 1);
+          gl.uniform1f(p.u_time, this.time);
+          // row 0 = top half (v in 0.5..1.0), row 1 = bottom half (v in 0.0..0.5)
+          gl.uniform1f(p.u_rowOffset, node.row === 0 ? 0.5 : 0.0);
+          const sc = node.startColor;
+          gl.uniform4f(
+            p.u_color,
+            Math.pow(sc[0], 2.2) * mat01GainLin,
+            Math.pow(sc[1], 2.2) * mat01GainLin,
+            Math.pow(sc[2], 2.2) * mat01GainLin,
+            sc[3]
+          );
+          // Official RotOverLifetime Z = +0.1047 rad/s with startRot = (0, 180°, startRotZ)
+          const rz = node.startRotZ + this.time * node.rotSpeedZ;
+          const qTrail = quatFromUnityEulerRad(0.0, Math.PI, rz);
+          this._drawOfficialMesh("halo_trail", node.pos, node.quat, node.size, qTrail, p, mvp, rootCtx);
+        };
+
+        // ---------------------------------------------------------------------
+        // EXACT OFFICIAL DRAW ORDER BY sortingFudge (back -> front):
+        //   1. halo1 (fudge =  0)    : Upper/back half of planetary orb (halo_02)
+        //   2. trail1 & trail2 (-10) : Orbiting distorted cloud ribbons (halo_trail)
+        //   3. halo2 (fudge = -20)   : Lower/front half of orb + bottom drip-spire (halo_01)
+        //   4. halo3 (fudge = -60)   : Crisp pink-outlined elliptical outer ring (halo_03)
+        //   5. particle (-69.64)     : 5 orbiting pink-outlined circles (FX_TEX_Halo_01 8x8 tile 0)
+        //   6. star / star_1,2 (-254): Twinkling pink & blue 4-point cross stars
+        // ---------------------------------------------------------------------
+
+        // Layer 1: halo1 (back/top orb)
+        drawHaloMeshNode(pf.halo1);
+
+        // Layer 2: trail1 & trail2 (orbiting 3D spiral ribbons)
+        drawTrailNode(pf.trail1);
+        drawTrailNode(pf.trail2);
+
+        // Layer 3: halo2 (front/bottom orb & vertical spike occluding the ribbons!)
+        drawHaloMeshNode(pf.halo2);
+
+        // Layer 4: halo3 (outer elliptical outlined ring)
+        drawHaloMeshNode(pf.halo3);
+
+        // Layer 5: particle (5 persistent orbiting pink-outlined dots on Circle radius=5.67)
+        {
+          const pCfg = pf.particle;
+          const p = this.progMat01;
+          gl.useProgram(p.program);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, this.activeAssets.texHalo01.tex);
+          gl.uniform1i(p.u_tex, 0);
+          // TextureSheet (8x8) tile 0 = top-left cell (u: 0..0.125, v: 0.875..1.0)
+          gl.uniform4f(p.u_uvRect, 0.0, 0.875, 0.125, 0.125);
+          gl.uniform4f(p.u_color, mat01GainLin, mat01GainLin, mat01GainLin, 1.0);
+
+          for (const d of this.particlesState.dots) {
+            const lx = Math.cos(d.angle) * d.radius;
+            const ly = Math.sin(d.angle) * d.radius;
+            const cv = quatRotateVec3(pCfg.quat, [lx, ly, 0]);
+            const sw = this._rootToSpine(cv[0] + pCfg.pos[0], cv[1] + pCfg.pos[1], cv[2] + pCfg.pos[2], rootCtx);
+            // Official SizeOverLifetime: smooth breathe between 1.0 and 0.5
+            const sCurve = 0.5 + 0.5 * Math.cos(d.phase * Math.PI * 2);
+            const szWorld = d.size * (pCfg.billboardScale || 1.0) * (0.55 + 0.45 * sCurve) * 100.0 * boneScale * opts.scaleMul;
+            this._drawBillboard(sw[0], sw[1], szWorld, -d.rotZ, p, mvp);
+          }
+        }
+
+        // Layer 6: star / star_1 & star_2 (exact DXBC FX_SHADER_Step_0_MXChar: SrcAlpha OneMinusSrcAlpha + linear threshold 0.0279)
+        {
+          gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          const p = this.progStar;
+          gl.useProgram(p.program);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, this.activeAssets.texStarMask.tex);
+          gl.uniform1i(p.u_mask, 0);
+
+          for (const sg of this.particlesState.starGroups) {
+            const sCfg = sg.cfg;
+            for (const st of sg.list) {
+              const normT = Math.min(1.0, Math.max(0.0, st.age / st.life));
+              const sizeMul = evalCurve(STAR_SIZE_CURVE, normT);
+              if (sizeMul <= 0.01) continue;
+              const lx = Math.cos(st.angle) * st.radius;
+              const ly = Math.sin(st.angle) * st.radius;
+              const cv = quatRotateVec3(sCfg.quat, [lx, ly, 0]);
+              const sw = this._rootToSpine(cv[0] + sCfg.pos[0], cv[1] + sCfg.pos[1], cv[2] + sCfg.pos[2], rootCtx);
+              // Official ColorOverLifetime: pink [1.0, 0.561, 0.842] (t<=0.398) -> blue [0.505, 0.611, 1.0] (t>=0.573)
+              const blend = Math.min(1.0, Math.max(0.0, (normT - 0.398) / (0.573 - 0.398)));
+              const sr = 1.0 + (0.5047 - 1.0) * blend;
+              const sgC = 0.5613 + (0.6108 - 0.5613) * blend;
+              const sb = 0.8424 + (1.0 - 0.8424) * blend;
+              // Official _Color = 2.1185 Linear
+              const gainLin = 2.1185 * opts.brightness;
+              const alphaFade = Math.min(1.0, normT * 20.0);
+              // Exact official CustomData.vector0_0 linear dissolve curve: 0.0279 active, ramps to 1.0 at t=0.973..1.0
+              const stepThresh = normT < 0.973 ? 0.0279 : 0.0279 + ((normT - 0.973) / 0.027) * 0.9721;
+              gl.uniform1f(p.u_step, stepThresh);
+              gl.uniform4f(
+                p.u_color,
+                Math.pow(sr, 2.2) * gainLin,
+                Math.pow(sgC, 2.2) * gainLin,
+                Math.pow(sb, 2.2) * gainLin,
+                alphaFade
+              );
+              const szWorld = st.size * sizeMul * 100.0 * boneScale * opts.scaleMul;
+              // Unity billboard startRotation is clockwise -> negate for CCW math coordinates
+              this._drawBillboard(sw[0], sw[1], szWorld, -st.rotZ, p, mvp);
+            }
+          }
+        }
+
+        // Restore default WebGL state cleanly for Spine PolygonBatcher
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, null);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
+      }
+    }
+
+    // =========================================================================
+    // Official Scene Particle Systems Renderer (Data-driven from official_scene_fx.json):
+    //   - CH0069: CH0069_BG/FX_01 _S_02 (6 additive bokeh layers + 2 floating dust layers)
+    //   - CH0294: BG -> FX_LobbyCH0294_Shootingstar_03 (3D shooting stars!) + FX_B_sea / FX_B_sea_1 (ocean sparkles on bone BG_B)
+    //             FG -> FX_All/FX_Boke (7 dreamy foreground bokeh layers on All_Layer)
+    // =========================================================================
+    class OfficialSceneFX {
+      constructor(gl) {
+        this.gl = gl;
+        this.progAdd = this._compile(VS_SCENE_ADD, FS_SCENE_ADD);
+        this.progStarline = this._compile(VS_OFFICIAL_FX, FS_STARLINE_MASKED);
+        this.vbo = gl.createBuffer();
+        // Shared topology for a batch; keep the mesh index buffer independent.
+        this.batchIBO = gl.createBuffer();
+        const capacity = 64;
+        const indices = new Uint16Array(capacity * 6);
+        for (let i = 0; i < capacity; i++) {
+          const v = i * 4;
+          indices.set([v, v + 1, v + 2, v, v + 2, v + 3], i * 6);
+        }
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.batchIBO);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
+        this.batchVerts = new Float32Array(capacity * 4 * 8);
+        this.cache = {};
+        this.active = null;
+        this.time = 0;
+      }
+
+      _compile(vsSrc, fsSrc) {
+        const gl = this.gl;
+        const make = (t, src) => {
+          const s = gl.createShader(t);
+          gl.shaderSource(s, src);
+          gl.compileShader(s);
+          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error("SceneFX Shader Error: " + gl.getShaderInfoLog(s));
+          return s;
+        };
+        const p = gl.createProgram();
+        gl.attachShader(p, make(gl.VERTEX_SHADER, vsSrc));
+        gl.attachShader(p, make(gl.FRAGMENT_SHADER, fsSrc));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("SceneFX Link Error: " + gl.getProgramInfoLog(p));
+        return {
+          program: p,
+          a_pos: gl.getAttribLocation(p, "a_pos"),
+          a_uv: gl.getAttribLocation(p, "a_uv"),
+          a_color: gl.getAttribLocation(p, "a_color"),
+          u_mvp: gl.getUniformLocation(p, "u_mvp"),
+          u_tex: gl.getUniformLocation(p, "u_tex"),
+          u_main: gl.getUniformLocation(p, "u_main"),
+          u_mask: gl.getUniformLocation(p, "u_mask"),
+          u_uvRect: gl.getUniformLocation(p, "u_uvRect"),
+          u_color: gl.getUniformLocation(p, "u_color"),
+          u_mode: gl.getUniformLocation(p, "u_mode"),
+          u_floor: gl.getUniformLocation(p, "u_floor")
+        };
+      }
+
+      _loadTex(url) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => {
+            const gl = this.gl;
+            const tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+            // Tiny sea bokeh can cover only a few pixels. Filter the footprint
+            // rather than sampling a moving point on a 512 px sprite (WebGL 1: POT).
+            const mip = /bokh?e/i.test(url) &&
+              (img.width & (img.width - 1)) === 0 && (img.height & (img.height - 1)) === 0;
+            if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            resolve(tex);
+          };
+          img.onerror = () => reject(new Error("Failed to load scene FX texture: " + url));
+          img.src = url;
+        });
+      }
+
+      async loadForCharacter(cfg) {
+        if (this.cache[cfg.id]) {
+          this.active = this.cache[cfg.id];
+          return;
+        }
+        const dir = cfg.basePath + cfg.officialFxDir;
+        const json = await fetch(dir + "official_scene_fx.json").then(r => {
+          if (!r.ok) throw new Error("Failed to load official_scene_fx.json");
+          return r.json();
+        });
+
+        // Gather all unique texture files referenced by scene emitters
+        const texNames = new Set();
+        for (const n of json.emitters) {
+          if (n.mat && n.mat.tex) {
+            for (const v of Object.values(n.mat.tex)) {
+              if (v && v[0]) texNames.add(v[0]);
+            }
+          }
+        }
+        const texEntries = await Promise.all([...texNames].map(async fn => [fn, await this._loadTex(dir + fn)]));
+        const textures = Object.fromEntries(texEntries);
+
+        // Load official 3D shooting star meshes for CH0294
+        let starMeshes = null;
+        if (cfg.id === "CH0294") {
+          const smJson = await fetch(dir + "official_starline_meshes.json").then(r => r.json());
+          starMeshes = {};
+          for (const [k, m] of Object.entries(smJson)) {
+            // Indices are immutable, even as the projected vertices move.
+            const indexBuffer = this.gl.createBuffer();
+            this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+            this.gl.bufferData(this.gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(m.idx), this.gl.STATIC_DRAW);
+            starMeshes[k] = {
+              pos: new Float32Array(m.pos),
+              uv: new Float32Array(m.uv),
+              indexBuffer, indexCount: m.idx.length,
+              vCount: m.pos.length / 3,
+              projBuf: new Float32Array((m.pos.length / 3) * 4)
+            };
+          }
+          this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, null);
+        }
+
+        const bundle = this._buildSimulation(cfg.id, json.emitters, textures, starMeshes);
+        this.cache[cfg.id] = bundle;
+        this.active = bundle;
+      }
+
+      _buildSimulation(charId, rawNodes, textures, starMeshes) {
+        let seed = charId === "CH0069" ? 690069 : 294294;
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        const evalRange = (c, fallback = 1) => {
+          if (!c) return fallback;
+          if (c.mode === 3) return c.min + rand() * (c.max - c.min);
+          return c.v !== undefined ? c.v : fallback;
+        };
+
+        const bgEmitters = [];
+        const fgEmitters = [];
+        const shootingStars = [], distantTrails = [];
+
+        if (charId === "CH0069") {
+          const rootFx = rawNodes.find(n => n.name === "FX_01 _S_02");
+          const rootOff = rootFx ? rootFx.pos : [0, 3.71, 0];
+          for (const n of rawNodes) {
+            if (!n.ps || !n.mat) continue;
+            const ps = n.ps;
+            const isDust = n.name.startsWith("dust");
+            const texFile = Object.values(n.mat.tex)[0]?.[0];
+            const rate = ps.rate?.v || 0;
+            const burst = ps.bursts?.length ? (ps.bursts[0][1] / Math.max(1, ps.dur)) : 0;
+            const avgLife = ps.life.mode === 3 ? 0.5 * (ps.life.min + ps.life.max) : (ps.life.v || 5);
+            const targetCount = Math.min(isDust ? 42 : 6, Math.max(2, Math.round((rate + burst) * avgLife)));
+            const em = {
+              name: n.name,
+              boneName: null, // CH0069_BG shares exact origin with Spine root
+              parentPos: rootOff,
+              parentQuat: [0, 0, 0, 1],
+              parentScale: 1.0,
+              pos: n.pos,
+              rot: n.rot,
+              scale: n.scale,
+              shapeScale: ps.shape.scale,
+              texFile,
+              uvRect: ps.uv ? [0.5, 0.5, 0.5, 0.5] : [0, 0, 1, 1],
+              matColor: n.mat.color,
+              startColor: ps.startColor,
+              colLife: ps.colorOverLife,
+              sizeLife: ps.sizeOverLife,
+              lifeSpec: ps.life,
+              sizeSpec: ps.size,
+              velY: isDust ? 0.12 : (ps.vel?.y?.v || -0.05),
+              velX: isDust ? 0.04 : 0.0,
+              floor: isDust ? 0.015 : 0.0,
+              isDust,
+              gainScale: isDust ? 0.65 : 0.42,
+              particles: []
+            };
+            for (let i = 0; i < targetCount; i++) {
+              em.particles.push(this._spawnBillboardParticle(em, rand, true));
+            }
+            fgEmitters.push(em);
+          }
+        } else {
+          // CH0294: 1. Shooting stars (FX_LobbyCH0294_Shootingstar_03 on All_Layer -> BG pass behind Mika)
+          // Read the two sRGB gradient keys (not the unrelated min/max fields).
+          // Use slow_2's test01d colors for both sizes: (.236,.130,.340) / (.123,.136,.330).
+          const slow1 = rawNodes.find(n => n.name === "starline_slow_1");
+          const slow2 = rawNodes.find(n => n.name === "starline_slow_2");
+          const glow = rawNodes.find(n => n.path === slow2.path + "/starline_1");
+          const linearKeys = (node, gain) => node.ps.startColor.grad.c.map(key =>
+            key.slice(1, 4).map(c => Math.pow(c, 2.2) * gain)
+          );
+          const makeProfile = node => {
+            const flare = rawNodes.find(n => n.path === node.path + "/starline");
+            return {
+              pos: node.pos, quat: node.rot,
+              dirX: quatRotateVec3(node.rot, [1, 0, 0]),
+              dirZ: quatRotateVec3(node.rot, [0, 0, 1]),
+              size: node.ps.size.v, // slow_1: 4.6, slow_2: 2.4
+              smallMesh: node === slow2,
+              dur: node.ps.dur, life: node.ps.life.v, // 10 s cycle, 8 s lifetime
+              trail: linearKeys(node, 32.0),
+              glow: linearKeys(glow, 8.0),
+              flare: linearKeys(flare, 18.379),
+              pivotY: glow.mat.pivot[1], // [0, -0.05, 0]
+              trailLife: node.ps.colorOverLife, headLife: flare.ps.colorOverLife
+            };
+          };
+          const large = makeProfile(slow1), small = makeProfile(slow2);
+          // Prewarm the three near tracks at 1/3-cycle intervals. Entry heights
+          // are in All_Layer space; do not bake a screen size into their motion.
+          const tracks = [
+            { profile: large, lateral: 5.12, top: 9.63, speed: 12.6, key: 0 },
+            { profile: large, lateral: 2.92, top: 9.26, speed: 11.0, key: 0 },
+            { profile: small, lateral: -12.1, top: 5.45, speed: 16.0, key: 1 }
+          ];
+          tracks.forEach(({ profile, lateral, top, speed, key }, i) => {
+            shootingStars.push({
+              ...profile, lateral, top, speed, key, lane: lateral,
+              age: 7.30 - i * profile.dur / tracks.length
+            });
+          });
+
+          // The JSON burst pairs omit repeatInterval. The _03 prefab repeats
+          // slow_1 at 0.45 s, slow_2 at 0.35 s. Resolve these as faint distant
+          // trails rather than respawning the three foreground flares.
+          for (const [profile, interval, lanes] of [
+            [large, 0.45, [9.0, -6.7, 7.28, -10.26, 6.5]],
+            [small, 0.35, [-12.8, 5.05, 5.12, 7.83, -14.55, -7.65]]
+          ]) {
+            for (let i = 0; i < lanes.length; i++) {
+              distantTrails.push({
+                ...profile, dur: interval * lanes.length, age: interval * (i + 0.4),
+                lateral: lanes[i], lane: lanes[i], key: i === 0 || i === 1 || i === 4 ? 1 : 0,
+                speed: 10.5 + (i % 3) * 2.55
+              });
+            }
+          }
+
+          // 2. FX_B_sea & FX_B_sea_1 (mounted on Spine bone BG_B -> BG pass behind Mika)
+          for (const parentName of ["FX_B_sea_1", "FX_B_sea"]) {
+            const pNode = rawNodes.find(n => n.name === parentName);
+            if (!pNode) continue;
+            for (const n of rawNodes) {
+              if (!n.ps || !n.mat || !n.path.includes("/" + parentName + "/")) continue;
+              const ps = n.ps;
+              const texFile = Object.values(n.mat.tex)[0]?.[0];
+              const horizon = n.name === "boke_B_1";
+              const sparkle = n.name.startsWith("F_star");
+              const maxP = horizon ? (parentName === "FX_B_sea" ? 62 : 32) :
+                Math.min(ps.maxP || 12, sparkle ? 10 : 18);
+              const em = {
+                name: parentName + "/" + n.name,
+                boneName: "BG_B",
+                parentPos: pNode.pos,
+                parentQuat: pNode.rot,
+                parentScale: pNode.scale[0] || 1.0,
+                pos: n.pos,
+                rot: n.rot,
+                scale: n.scale,
+                shapeScale: ps.shape.scale,
+                texFile,
+                uvRect: [0, 0, 1, 1],
+                matColor: n.mat.color,
+                startColor: ps.startColor,
+                colLife: ps.colorOverLife,
+                sizeLife: ps.sizeOverLife,
+                lifeSpec: ps.life,
+                sizeSpec: ps.size,
+                velX: 0,
+                velY: 0.04,
+                floor: 0.0,
+                isDust: false,
+                // Round lights form the horizon; the small cross flares are secondary.
+                horizon, count: maxP,
+                yOffset: horizon && parentName === "FX_B_sea" ? -22 : 0,
+                sizeMul: horizon ? 0.76 : (sparkle ? 1.17 : 0.40),
+                gainScale: horizon ? 1.12 : (texFile === "FX_SunFlare_01_F_01.png" ? 0.28 : (sparkle ? 1.21 : 1.19)),
+                particles: []
+              };
+              for (let i = 0; i < maxP; i++) {
+                em.particles.push(this._spawnBillboardParticle(em, rand, true, i));
+              }
+              bgEmitters.push(em);
+            }
+          }
+
+          // 3. FX_All/FX_Boke (mounted on Spine bone All_Layer -> FG pass in front of Mika)
+          const bokeParent = rawNodes.find(n => n.name === "FX_Boke");
+          if (bokeParent) {
+            for (const n of rawNodes) {
+              if (!n.ps || !n.mat || !n.path.includes("/FX_Boke/")) continue;
+              const ps = n.ps;
+              const texFile = Object.values(n.mat.tex)[0]?.[0];
+              const maxP = Math.min(ps.maxP || 3, 4);
+              const em = {
+                name: "FX_Boke/" + n.name,
+                boneName: "All_Layer",
+                parentPos: bokeParent.pos,
+                parentQuat: bokeParent.rot,
+                parentScale: 1.0,
+                pos: n.pos,
+                rot: n.rot,
+                scale: n.scale,
+                shapeScale: ps.shape.scale,
+                texFile,
+                uvRect: ps.uv ? [0.5, 0.5, 0.5, 0.5] : [0, 0, 1, 1],
+                matColor: n.mat.color,
+                startColor: ps.startColor,
+                colLife: ps.colorOverLife,
+                sizeLife: ps.sizeOverLife,
+                lifeSpec: ps.life,
+                sizeSpec: ps.size,
+                velX: 0,
+                velY: 0.15,
+                floor: 0.0,
+                isDust: false,
+                // Keep large, softly focused foreground circles above the waterline.
+                spread: !!ps.uv, count: maxP,
+                sizeMul: ps.uv ? (n.name === "boke_7" ? 1.04 : 0.65) : 1.0,
+                yOffset: n.name === "boke_7" ? 309 : (n.name === "boke_9" ? 749 : 0),
+                gainScale: ps.uv ? (n.name === "boke_7" ? 0.26 : 0.183) : 0.11,
+                particles: []
+              };
+              for (let i = 0; i < maxP; i++) {
+                em.particles.push(this._spawnBillboardParticle(em, rand, true, i));
+              }
+              fgEmitters.push(em);
+            }
+          }
+          // Fill the more diffuse reflections below the narrow horizon.
+          const reflections = bgEmitters.find(e => e.name === "FX_B_sea/F_boke_6");
+          if (reflections) {
+            for (let i = reflections.particles.length; i < 36; i++) {
+              reflections.particles.push(this._spawnBillboardParticle(reflections, rand, true));
+            }
+          }
+        }
+
+        // Emitter transforms are static; only the parent Spine bone animates.
+        for (const em of [...bgEmitters, ...fgEmitters]) {
+          const [x, y] = this._emitterPoint(em, 0, 0);
+          const [xx, xy] = this._emitterPoint(em, 1, 0);
+          const [yx, yy] = this._emitterPoint(em, 0, 1);
+          em.basis = [x, y, xx - x, xy - y, yx - x, yy - y];
+        }
+
+        return { charId, textures, starMeshes, bgEmitters, fgEmitters, shootingStars, distantTrails, rand, evalRange };
+      }
+
+      _spawnBillboardParticle(em, rand, prewarm, index = 0) {
+        const life = em.lifeSpec.mode === 3
+          ? em.lifeSpec.min + rand() * (em.lifeSpec.max - em.lifeSpec.min)
+          : (em.lifeSpec.v || 5);
+        const s0 = em.sizeSpec.mode === 3
+          ? em.sizeSpec.min + rand() * (em.sizeSpec.max - em.sizeSpec.min)
+          : (em.sizeSpec.v || 1);
+        const sc = em.startColor;
+        const c = (sc.mode === 2 && sc.min && rand() > 0.5) ? sc.min : sc.max;
+        // Stratify the narrow horizon and the large foreground atlas sprites;
+        // retain random jitter inside each slice on subsequent spawns.
+        const u = em.spread ? (index + 0.25 + rand() * 0.5) / em.count : rand();
+        const v = em.horizon ? (index + rand()) / em.count : rand();
+        // Compress the near lens field in depth; leave the sea sparkles spread across the horizon.
+        const bx = em.spread ? ((u - 0.5) * 0.74 + 0.087) * em.shapeScale[0]
+          : (u - 0.5) * (em.horizon ? 0.15 : (em.shapeScale[0] || 0));
+        const by = (v - 0.5) * (em.shapeScale[1] || 0) * (em.spread ? -0.42 : 1.0);
+        const age = prewarm ? rand() * life : 0;
+        const vx = em.isDust ? (rand() - 0.5) * 0.18 : em.velX;
+        const vy = em.isDust ? (0.04 + rand() * 0.16) : em.velY;
+        return {
+          lx: bx + vx * age,
+          ly: by + vy * age,
+          vx,
+          vy,
+          age,
+          life: Math.max(0.5, life),
+          size: Math.abs(s0) * (em.scale[0] || 1),
+          linearRGB: c.slice(0, 3).map((v, i) => Math.pow(v, 2.2) * em.matColor[i] * em.gainScale),
+          alpha: c[3]
+        };
+      }
+
+      _evalGradAlpha(grad, t) {
+        if (!grad || !grad.a || !grad.a.length) return Math.sin(t * Math.PI);
+        const ks = grad.a;
+        if (t <= ks[0][0]) return ks[0][1];
+        if (t >= ks[ks.length - 1][0]) return ks[ks.length - 1][1];
+        for (let i = 0; i < ks.length - 1; i++) {
+          if (t >= ks[i][0] && t <= ks[i + 1][0]) {
+            const f = (t - ks[i][0]) / Math.max(1e-5, ks[i + 1][0] - ks[i][0]);
+            return ks[i][1] + (ks[i + 1][1] - ks[i][1]) * f;
+          }
+        }
+        return ks[ks.length - 1][1];
+      }
+
+      update(dt) {
+        this.time += dt;
+        const a = this.active;
+        if (!a || dt <= 0) return;
+
+        for (const list of [a.bgEmitters, a.fgEmitters]) {
+          for (const em of list) {
+            for (let i = 0; i < em.particles.length; i++) {
+              const p = em.particles[i];
+              p.age += dt;
+              p.lx += p.vx * dt;
+              p.ly += p.vy * dt;
+              if (p.age >= p.life) {
+                em.particles[i] = this._spawnBillboardParticle(em, a.rand, false, i);
+              }
+            }
+          }
+        }
+
+        for (const group of [a.shootingStars, a.distantTrails]) {
+          for (const ss of group) {
+            ss.age += dt;
+            if (ss.age < ss.dur) continue;
+            ss.age %= ss.dur;
+            ss.lateral = ss.lane + (a.rand() - 0.5) * (group === a.distantTrails ? 3.6 : 1.65);
+            ss.speed = 10.5 + a.rand() * 6.0;
+            ss.key = a.rand() < 0.57 ? 0 : 1;
+          }
+        }
+      }
+
+      _emitterPoint(em, lx, ly) {
+        // Local particle -> emitter -> container -> Spine units (before bone).
+        const ev = quatRotateVec3(em.rot, [lx, ly, 0]);
+        const cx = (ev[0] + em.pos[0]) * em.parentScale;
+        const cy = (ev[1] + em.pos[1]) * em.parentScale;
+        const pv = quatRotateVec3(em.parentQuat, [cx, cy, 0]);
+        const bx = (pv[0] + em.parentPos[0]) * 100.0;
+        const by = (pv[1] + em.parentPos[1]) * 100.0;
+        return [bx, by];
+      }
+
+      _bindInterleaved(prog) {
+        const gl = this.gl;
+        gl.enableVertexAttribArray(prog.a_pos);
+        gl.vertexAttribPointer(prog.a_pos, 2, gl.FLOAT, false, 16, 0);
+        gl.enableVertexAttribArray(prog.a_uv);
+        gl.vertexAttribPointer(prog.a_uv, 2, gl.FLOAT, false, 16, 8);
+      }
+
+      _flushBillboards(count) {
+        const gl = this.gl;
+        gl.bufferData(gl.ARRAY_BUFFER, this.batchVerts.subarray(0, count * 32), gl.STREAM_DRAW);
+        gl.drawElements(gl.TRIANGLES, count * 6, gl.UNSIGNED_SHORT, 0);
+      }
+
+      _renderEmitterList(list, mvp, skeleton) {
+        const a = this.active;
+        if (!a || !list.length) return;
+        const gl = this.gl;
+        const prog = this.progAdd;
+        gl.enable(gl.BLEND);
+        gl.disable(gl.CULL_FACE);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.useProgram(prog.program);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1i(prog.u_tex, 0);
+        gl.uniformMatrix4fv(prog.u_mvp, false, mvp);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.batchIBO);
+        gl.enableVertexAttribArray(prog.a_pos);
+        gl.enableVertexAttribArray(prog.a_uv);
+        gl.enableVertexAttribArray(prog.a_color);
+        gl.vertexAttribPointer(prog.a_pos, 2, gl.FLOAT, false, 32, 0);
+        gl.vertexAttribPointer(prog.a_uv, 2, gl.FLOAT, false, 32, 8);
+        gl.vertexAttribPointer(prog.a_color, 4, gl.FLOAT, false, 32, 16);
+        const v = this.batchVerts;
+
+        for (const em of list) {
+          const tex = a.textures[em.texFile];
+          if (!tex) continue;
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.uniform4f(prog.u_uvRect, em.uvRect[0], em.uvRect[1], em.uvRect[2], em.uvRect[3]);
+          gl.uniform1f(prog.u_mode, em.spread ? 2.0 : 0.0);
+          gl.uniform1f(prog.u_floor, em.floor);
+          const bone = em.boneName && skeleton ? skeleton.findBone(em.boneName) : null;
+          const [ox, oy, xx, xy, yx, yy] = em.basis;
+          let count = 0;
+          for (const p of em.particles) {
+            const t = Math.min(1, Math.max(0, p.age / p.life));
+            const al = this._evalGradAlpha(em.colLife, t) * p.alpha;
+            if (al <= 0.0) continue;
+            const szMul = em.sizeLife && em.sizeLife.pts?.length ? evalCurve(em.sizeLife.pts, t) : 1.0;
+            const sz = p.size * szMul * 100.0 * (em.sizeMul || 1.0);
+            if (sz <= 1.0) continue;
+            const bx = ox + xx * p.lx + yx * p.ly;
+            const by = oy + xy * p.lx + yy * p.ly;
+            const cx = bone ? bone.worldX + bone.a * bx + bone.b * by : bx;
+            const cy = (bone ? bone.worldY + bone.c * bx + bone.d * by : by) + (em.yOffset || 0);
+            const half = sz * 0.5;
+            for (let k = 0, o = count * 32; k < 4; k++, o += 8) {
+              const right = k === 1 || k === 2;
+              const top = k > 1;
+              v[o] = right ? cx + half : cx - half;
+              v[o + 1] = top ? cy + half : cy - half;
+              v[o + 2] = right ? 1 : 0;
+              v[o + 3] = top ? 1 : 0;
+              v[o + 4] = p.linearRGB[0];
+              v[o + 5] = p.linearRGB[1];
+              v[o + 6] = p.linearRGB[2];
+              v[o + 7] = al;
+            }
+            if (++count * 32 === v.length) {
+              this._flushBillboards(count);
+              count = 0;
+            }
+          }
+          if (count) this._flushBillboards(count);
+        }
+        gl.disableVertexAttribArray(prog.a_color);
+        gl.disableVertexAttribArray(prog.a_pos);
+        gl.disableVertexAttribArray(prog.a_uv);
+      }
+
+      _renderShootingStars(mvp, skeleton) {
+        const a = this.active;
+        if (!a || !a.shootingStars.length || !a.starMeshes) return;
+        const gl = this.gl;
+        const allLayer = skeleton ? skeleton.findBone("All_Layer") : null;
+        const ox = allLayer ? allLayer.worldX : 0;
+        const oy = allLayer ? allLayer.worldY : 962;
+
+        const mA = a.starMeshes["FX_MESH_CH0294_StarLine_test01a"];
+        const mB = a.starMeshes["FX_MESH_CH0294_StarLine_test01b"];
+        const mD = a.starMeshes["FX_MESH_CH0294_StarLine_test01d"];
+        const tTrail = a.textures["FX_TEX_Trail_Flare_01h.png"];
+        const tGrad = a.textures["FX_TEX_Grad_02h.png"];
+        const tGlow = a.textures["FX_TEX_Glow_Trail_01a.png"];
+        const tMask = a.textures["FX_TEX_Gra_W_05Clamp.png"];
+        const tFlare = a.textures["FX_TEX_Flare_17b.png"];
+        if (!mA || !mB || !mD || !tTrail || !tGrad || !tGlow || !tMask || !tFlare) return;
+
+        // In these meshes the flare sits at the negative-Y end, not at the
+        // transform origin. Use that shared tip as the pivot for all three layers.
+        const tip = mA.pos[1];
+        const drawStarMesh = (mesh, ss, headX, headY, prog, width, length, shift = 0.0) => {
+          const pos = mesh.pos, uv = mesh.uv, out = mesh.projBuf;
+          const scale = ss.size;
+          for (let i = 0; i < mesh.vCount; i++) {
+            let side = pos[i * 3] * width;
+            let axis = (tip - pos[i * 3 + 1]) * length + shift;
+            if (mesh === mB) {
+              // Billboard roll relative to the tilted streak.
+              const x = side;
+              side = 0.96617 * x + 0.25790 * axis;
+              axis = 0.96617 * axis - 0.25790 * x;
+            }
+            const o = i * 4;
+            out[o]     = ox + (headX + (ss.dirX[0] * side + ss.dirZ[0] * axis) * scale) * 100.0;
+            out[o + 1] = oy + (headY + (ss.dirX[1] * side + ss.dirZ[1] * axis) * scale) * 100.0;
+            out[o + 2] = uv[i * 2];
+            out[o + 3] = uv[i * 2 + 1];
+          }
+          gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+          gl.bufferData(gl.ARRAY_BUFFER, out, gl.DYNAMIC_DRAW);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
+          this._bindInterleaved(prog);
+          gl.uniformMatrix4fv(prog.u_mvp, false, mvp);
+          gl.drawElements(gl.TRIANGLES, mesh.indexCount, gl.UNSIGNED_SHORT, 0);
+          gl.disableVertexAttribArray(prog.a_pos);
+          gl.disableVertexAttribArray(prog.a_uv);
+        };
+
+        gl.enable(gl.BLEND);
+        gl.disable(gl.CULL_FACE);
+        gl.blendFunc(gl.ONE, gl.ONE);
+
+        // Intersect each prefab flight axis with the local sky at the head height.
+        const trackX = (ss, y) => ss.pos[0] + ss.dirX[0] * ss.lateral +
+          (y - ss.pos[1] - ss.dirX[1] * ss.lateral) * ss.dirZ[0] / ss.dirZ[1];
+        const p = this.progStarline;
+        const bindTrail = (main, mask, mode) => {
+          gl.useProgram(p.program);
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, main); gl.uniform1i(p.u_main, 0);
+          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mask); gl.uniform1i(p.u_mask, 1);
+          gl.uniform1f(p.u_mode, mode);
+        };
+        bindTrail(tTrail, tGrad, 2.0);
+        for (const ss of a.distantTrails) {
+          const t = ss.age / ss.dur;
+          const y = 10.0 + ss.dirZ[1] * ss.age * ss.speed * 0.68;
+          const fade = Math.min(1.0, t * 6.0, (1.0 - t) * 4.0);
+          const s = ss.smallMesh ? 1.6 : 1.0;
+          gl.uniform4f(p.u_color, ...ss.trail[ss.key], fade * (ss.key ? 0.046 : 0.48));
+          drawStarMesh(mA, ss, trackX(ss, y), y, p, 1.85 * s, 0.82 * s);
+        }
+
+        for (const ss of a.shootingStars) {
+          if (ss.age >= ss.life) continue;
+          // Project the distant sky layer separately from particle dimensions.
+          // Let the authored fade run as the head leaves the visible sky.
+          const age = ss.age / ss.life;
+          const ramp = Math.min(1.0, ss.age / 0.55);
+          const t = Math.max(0.0, 1.0 - (1.0 - age) * 6.0);
+          const trailLife = ramp * this._evalGradAlpha(ss.trailLife, t);
+          const headLife = ramp * this._evalGradAlpha(ss.headLife, t);
+          const y = ss.top + ss.dirZ[1] * ss.speed * ss.age * 0.15;
+          const x = trackX(ss, y);
+          const s = ss.smallMesh ? 1.65 : 1.0;
+
+          // test01a: full-length colored tail and its short, hot central filament.
+          bindTrail(tTrail, tGrad, 0.0);
+          gl.uniform4f(p.u_color, ...ss.trail[ss.key], trailLife * (ss.key ? 0.18 : 0.79));
+          drawStarMesh(mA, ss, x, y, p, 2.04 * s, 0.85 * s);
+          if (ss.key === 1) {
+            // Cyan scatter at the cool end of the blue trail.
+            gl.uniform4f(p.u_color, 0.12, 0.20, 0.129, trailLife);
+            drawStarMesh(mA, ss, x, y, p, 2.34 * s, 0.81 * s);
+          }
+          gl.uniform1f(p.u_mode, 3.0);
+          if (ss.key === 1) gl.uniform4f(p.u_color, 0.93, 0.98, 1.0, headLife);
+          else gl.uniform4f(p.u_color, 0.70, 0.76, 0.52, headLife);
+          const reach = ss.key === 1 ? 0.34 : 0.23;
+          drawStarMesh(mA, ss, x, y, p, 1.28 * s, reach * s, -0.009 * s);
+
+          // test01d: align the bright lobe of the -6x UV window with the head,
+          // then apply the original negative axial pivot in particle units.
+          bindTrail(tGlow, tMask, 1.0);
+          gl.uniform4f(p.u_color, ...ss.glow[ss.key], headLife * 0.48);
+          const lobe = (1.0 - (5.9 - 0.32) / 6.0) * -tip;
+          drawStarMesh(mD, ss, x, y, p, 2.22 * s, 1.35 * s, (lobe * 1.35 + ss.pivotY) * s);
+          // Low-frequency scatter from the same glow texture. Keep it on the
+          // masked lobe, not a screen-space disk attached to a fixed pixel.
+          if (ss.key === 0) gl.uniform4f(p.u_color, 0.31, 0.042, 0.005, headLife);
+          else gl.uniform4f(p.u_color, 0.078, 0.141, 0.091, headLife);
+          drawStarMesh(mD, ss, x, y, p, 2.85 * s, 1.4 * s, (lobe * 1.4 + ss.pivotY) * s);
+
+          // test01b: alpha-masked four-point flare, registered on the same tip.
+          const b = this.progAdd;
+          gl.useProgram(b.program);
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tFlare); gl.uniform1i(b.u_tex, 0);
+          gl.uniform4f(b.u_uvRect, 0, 0, 1, 1);
+          gl.uniform1f(b.u_mode, 1.0);
+          gl.uniform1f(b.u_floor, 0.0);
+          gl.disableVertexAttribArray(b.a_color);
+          gl.vertexAttrib4f(b.a_color, ...ss.flare[ss.key], headLife);
+          // A slight increase in angular size as the flare approaches the horizon.
+          const flareScale = s * (1.92 + 0.49 * age * age);
+          drawStarMesh(mB, ss, x, y, b, flareScale, flareScale);
+        }
+      }
+
+      renderBG(mvp, skeleton, enabled, plateMvp = mvp) {
+        if (!enabled || !this.active) return;
+        this._renderShootingStars(mvp, skeleton);
+        this._renderEmitterList(this.active.bgEmitters, plateMvp, skeleton);
+        this._restoreGL();
+      }
+
+      renderFG(mvp, skeleton, enabled) {
+        if (!enabled || !this.active) return;
+        this._renderEmitterList(this.active.fgEmitters, mvp, skeleton);
+        this._restoreGL();
+      }
+
+      _restoreGL() {
+        const gl = this.gl;
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, null);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
+      }
+    }
+
+    // =========================================================================
+    // URP HDR post-processing (linear FX, Bloom, Panini, ChromaticAberration, LiftGammaGain)
+    // =========================================================================
+    class URPPostProcessor {
+      constructor(gl) {
+        this.gl = gl;
+        this.isWebGL2 = (typeof WebGL2RenderingContext !== "undefined") && (gl instanceof WebGL2RenderingContext);
+        const half = this.isWebGL2 ? null : gl.getExtension("OES_texture_half_float");
+        this.halfType = this.isWebGL2 ? gl.HALF_FLOAT : half?.HALF_FLOAT_OES;
+        this.useFloat = this.isWebGL2
+          ? !!gl.getExtension("EXT_color_buffer_float")
+          : !!(half && gl.getExtension("OES_texture_half_float_linear") && gl.getExtension("EXT_color_buffer_half_float"));
+        this.progTransfer = this._compile(VS_POST_QUAD, FS_SCENE_TRANSFER);
+        this.progDown = this._compile(VS_POST_QUAD, FS_BLOOM_DOWN);
+        this.progUp = this._compile(VS_POST_QUAD, FS_BLOOM_UP);
+        this.progComposite = this._compile(VS_POST_QUAD, FS_URP_COMPOSITE);
+
+        this.quadVbo = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.quadVbo);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, null);
+
+        this.w = 0;
+        this.h = 0;
+        this.sceneRT = null;
+        this.linearRT = null;
+        this.down = [];
+        this.up = [];
+        // URP PrepareLiftGammaGain: remove gain luminance before adding 1 + gain.w.
+        this.gains = new Map();
+        for (const { ppv } of Object.values(CHARACTERS)) {
+          const g = ppv.gain.map(c => 0.8 * Math.pow((c + 0.055) / 1.055, 2.4));
+          const luma = g[0] * 0.2126729 + g[1] * 0.7151522 + g[2] * 0.0721750;
+          this.gains.set(ppv, g.map(c => c - luma + 1.0 + ppv.gainW));
+        }
+      }
+
+      _compile(vsSrc, fsSrc) {
+        const gl = this.gl;
+        const make = (t, src) => {
+          const s = gl.createShader(t);
+          gl.shaderSource(s, src);
+          gl.compileShader(s);
+          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error("URP Post Shader Error: " + gl.getShaderInfoLog(s));
+          return s;
+        };
+        const p = gl.createProgram();
+        gl.attachShader(p, make(gl.VERTEX_SHADER, vsSrc));
+        gl.attachShader(p, make(gl.FRAGMENT_SHADER, fsSrc));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("URP Post Link Error: " + gl.getProgramInfoLog(p));
+        const prog = { program: p, a_pos: gl.getAttribLocation(p, "a_pos") };
+        const count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+        for (let i = 0; i < count; i++) {
+          const { name } = gl.getActiveUniform(p, i);
+          prog[name] = gl.getUniformLocation(p, name);
+        }
+        return prog;
+      }
+
+      _createRT(w, h) {
+        const gl = this.gl;
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        if (this.useFloat) {
+          const format = this.isWebGL2 ? gl.RGBA16F : gl.RGBA;
+          gl.texImage2D(gl.TEXTURE_2D, 0, format, w, h, 0, gl.RGBA, this.halfType, null);
+        } else {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        }
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const fbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        if (!ok) {
+          gl.deleteFramebuffer(fbo);
+          gl.deleteTexture(tex);
+          if (!this.useFloat) throw new Error("Incomplete URP framebuffer: " + w + "x" + h);
+          this.useFloat = false;
+          return this._createRT(w, h);
+        }
+        return { fbo, tex, w, h };
+      }
+
+      _deleteRT(rt) {
+        if (!rt) return;
+        this.gl.deleteFramebuffer(rt.fbo);
+        this.gl.deleteTexture(rt.tex);
+      }
+
+      ensureSize(w, h) {
+        if (this.w === w && this.h === h && this.sceneRT) return;
+        this._deleteRT(this.sceneRT);
+        this._deleteRT(this.linearRT);
+        for (const rt of this.down) this._deleteRT(rt);
+        for (const rt of this.up) this._deleteRT(rt);
+        this.down.length = this.up.length = 0;
+        this.w = w; this.h = h;
+        this.sceneRT = this._createRT(w, h);
+        this.linearRT = this._createRT(w, h);
+        // Each upsample reads both its matching down level and the previous
+        // low-resolution result. Keep destinations distinct to avoid feedback.
+        const levels = 5;
+        for (let i = 1; i <= levels; i++) {
+          const width = Math.max(1, w >> i), height = Math.max(1, h >> i);
+          this.down.push(this._createRT(width, height));
+          if (i < levels) this.up.push(this._createRT(width, height));
+        }
+        // LobbyCameraConfigPP.FieldOfView is the vertical FOV, in degrees.
+        this.viewY = Math.tan(10.0 * Math.PI / 360.0);
+        this.viewX = this.viewY * w / h;
+      }
+
+      beginScene(w, h) {
+        this.ensureSize(w, h);
+        const gl = this.gl;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneRT.fbo);
+        gl.viewport(0, 0, w, h);
+      }
+
+      _drawFSQuad(prog) {
+        const gl = this.gl;
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.quadVbo);
+        gl.enableVertexAttribArray(prog.a_pos);
+        gl.vertexAttribPointer(prog.a_pos, 2, gl.FLOAT, false, 0, 0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.disableVertexAttribArray(prog.a_pos);
+      }
+
+      _pass(prog, src, dst) {
+        const gl = this.gl;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fbo : null);
+        gl.viewport(0, 0, dst ? dst.w : this.w, dst ? dst.h : this.h);
+        gl.useProgram(prog.program);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, src.tex);
+        gl.uniform1i(prog.u_tex, 0);
+        if (prog.u_texel) gl.uniform2f(prog.u_texel, 1 / src.w, 1 / src.h);
+      }
+
+      transferScene(toLinear, soften = false) {
+        const gl = this.gl, p = this.progTransfer;
+        gl.disable(gl.BLEND);
+        gl.disable(gl.CULL_FACE);
+        let source = toLinear ? this.sceneRT : this.linearRT;
+        if (soften && !toLinear) {
+          // The sky is out of focus. Reuse the half-resolution target before
+          // Bloom, filtering linear light without thresholding the background.
+          const down = this.progDown;
+          this._pass(down, source, this.down[0]);
+          const step = Math.max(0.5, this.h * 0.00152);
+          gl.uniform2f(down.u_texel, step / this.w, step / this.h);
+          gl.uniform1f(down.u_prefilter, -1.0);
+          this._drawFSQuad(down);
+          source = this.down[0];
+        }
+        this._pass(p, source, toLinear ? this.linearRT : this.sceneRT);
+        gl.uniform1f(p.u_exponent, toLinear ? 2.2 : 1.0 / 2.2);
+        // One small reconstruction footprint for thin foreground outlines.
+        // They share the display target with Spine, not the half-size sky pass.
+        const radius = soften && toLinear ? Math.max(0.18, this.h * 0.0002) : 0.0;
+        gl.uniform2f(p.u_footprint, radius / this.w, radius / this.h);
+        this._drawFSQuad(p);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.bindBuffer(gl.ARRAY_BUFFER, null);
+      }
+
+      _bloom() {
+        const gl = this.gl;
+        let src = this.linearRT;
+        for (let i = 0; i < this.down.length; i++) {
+          this._pass(this.progDown, src, this.down[i]);
+          gl.uniform1f(this.progDown.u_prefilter, i === 0 ? 1.0 : 0.0);
+          this._drawFSQuad(this.progDown);
+          src = this.down[i];
+        }
+        for (let i = this.up.length - 1; i >= 0; i--) {
+          this._pass(this.progUp, src, this.up[i]);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, this.down[i].tex);
+          gl.uniform1i(this.progUp.u_high, 1);
+          this._drawFSQuad(this.progUp);
+          src = this.up[i];
+        }
+        return src;
+      }
+
+      endAndPresent(ppv, enabled, userBloomMul) {
+        const gl = this.gl;
+        gl.disable(gl.BLEND);
+        gl.disable(gl.CULL_FACE);
+        const bloomInt = enabled ? ppv.bloomStrength * userBloomMul : 0.0;
+        const bloom = bloomInt > 0.0 ? this._bloom() : this.linearRT;
+
+        const pc = this.progComposite;
+        this._pass(pc, this.linearRT, null);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, bloom.tex);
+        gl.uniform1i(pc.u_bloom, 1);
+        gl.uniform1f(pc.u_bloomInt, bloomInt);
+        gl.uniform2f(pc.u_viewExtents, this.viewX, this.viewY);
+        gl.uniform1f(pc.u_ca, ppv.ca);
+        gl.uniform3fv(pc.u_gain, this.gains.get(ppv));
+        gl.uniform1f(pc.u_invGamma, 1.0 / (1.0 + ppv.gammaW));
+        gl.uniform1f(pc.u_enabled, enabled ? 1.0 : 0.0);
+        gl.uniform1f(pc.u_night, ppv.night ? 1.0 : 0.0);
+        this._drawFSQuad(pc);
+
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.bindBuffer(gl.ARRAY_BUFFER, null);
+      }
+    }
+
+    // =========================================================================
+    // Main Application
+    // =========================================================================
+    const canvas = document.getElementById("gl-canvas");
+    const debugCanvas = document.getElementById("debug-canvas");
+    const debugCtx = debugCanvas.getContext("2d");
+    const loadingOverlay = document.getElementById("loading-overlay");
+    const loadingText = document.getElementById("loading-text");
+    const loadingSpinner = document.getElementById("loading-spinner");
+    const errorBox = document.getElementById("error-box");
+    const menuBackdrop = document.getElementById("menu-backdrop");
+    const menuPanel = document.getElementById("menu-panel");
+
+    spine.GLTexture.DISABLE_UNPACK_PREMULTIPLIED_ALPHA_WEBGL = true;
+
+    const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, preserveDrawingBuffer: true })
+            || canvas.getContext("webgl", { alpha: false, antialias: true, preserveDrawingBuffer: true });
+    if (!gl) {
+      showError("当前浏览器不支持 WebGL，无法渲染 Spine 记忆大厅。");
+      return;
+    }
+
+    const context = new spine.ManagedWebGLRenderingContext(gl);
+    const shader = spine.Shader.newTwoColoredTextured(context);
+    const batcher = new spine.PolygonBatcher(context, true);
+    const skeletonRenderer = new spine.SkeletonRenderer(context, true);
+    skeletonRenderer.premultipliedAlpha = false;
+    const camera = new spine.OrthoCamera(1920, 1080);
+    const haloFX = new OfficialMikaHaloFX(gl);
+    const sceneFX = new OfficialSceneFX(gl);
+    const postFX = new URPPostProcessor(gl);
+
+    const app = {
+      charKey: "CH0069",
+      cfg: null,
+      charCache: {},
+      skeleton: null,
+      state: null,
+      bgSplitSlotIdx: -1,
+      splitSlotIdx: -1,
+      menuOpen: false,
+      paused: false,
+      speed: 1.0,
+      activeBaseAnim: "Idle_01",
+      activeTalk: null,
+      // Official Halo options
+      haloEnabled: true,
+      haloDepthOrder: true,
+      haloBrightness: 1.0,
+      haloScaleMul: 1.0,
+      haloOffX: 0,
+      haloOffY: 0,
+      // Official Scene FX & URP Post-Processing options
+      sceneFxEnabled: true,
+      postFxEnabled: true,
+      bloomStrength: 1.0,
+      // Interaction & debug
+      debugBones: false,
+      eyeTrackEnabled: true,
+      interactMode: "auto",
+      // Camera
+      camX: 0,
+      camY: 975,
+      camHeight: 1940,
+      camZoom: 1.0,
+      plateMvp: new Float32Array(16),
+      actorMvp: new Float32Array(16),
+      cropBias: 0,
+      haloAnchor: null,
+      // Pointer state
+      pointerScreenX: 0,
+      pointerScreenY: 0,
+      pointerInside: false,
+      isPanning: false,
+      isPatting: false,
+      panStartX: 0,
+      panStartY: 0,
+      panStartCamX: 0,
+      panStartCamY: 0,
+      eyeLocalX: 0,
+      eyeLocalY: 0,
+      patLocalX: 0,
+      patLocalY: 0,
+      patTargetX: 0,
+      patTargetY: 0,
+      fpsFrames: 0,
+      fpsAccum: 0,
+      lastTime: performance.now(),
+      toastTimer: null
+    };
+
+    function showError(msg) {
+      loadingOverlay.classList.remove("hidden");
+      loadingSpinner.style.display = "none";
+      loadingText.style.display = "none";
+      errorBox.style.display = "block";
+      errorBox.innerHTML = msg;
+    }
+
+    function showLoading(msg) {
+      loadingOverlay.classList.remove("hidden");
+      loadingSpinner.style.display = "block";
+      loadingText.style.display = "block";
+      loadingText.textContent = msg;
+      errorBox.style.display = "none";
+    }
+
+    function hideLoading() {
+      loadingOverlay.classList.add("hidden");
+    }
+
+    function showToast(html, durationMs = 2400) {
+      const el = document.getElementById("toast");
+      document.getElementById("toast-text").innerHTML = html;
+      el.classList.add("visible");
+      if (app.toastTimer) clearTimeout(app.toastTimer);
+      app.toastTimer = setTimeout(() => el.classList.remove("visible"), durationMs);
+    }
+
+    function setMenuOpen(open) {
+      app.menuOpen = !!open;
+      menuPanel.classList.toggle("open", app.menuOpen);
+      menuBackdrop.classList.toggle("open", app.menuOpen);
+    }
+
+    if (location.protocol === "file:") {
+      showError(
+        "检测到通过 <b>file://</b> 直接打开页面，浏览器安全策略会阻止加载本地 <code>.skel</code> 与官方 <code>official_fx</code> 网格贴图。<br><br>" +
+        "请双击目录中的 <code>start_viewer.bat</code>（或运行 <code>python server.py --open</code>）启动本地预览。"
+      );
+      return;
+    }
+
+    // =========================================================================
+    // Load Character (cached per character for instant switching)
+    // =========================================================================
+    async function loadCharacter(charKey, isFirstLoad = false) {
+      const cfg = CHARACTERS[charKey];
+      if (!cfg) return;
+      app.charKey = charKey;
+      app.cfg = cfg;
+
+      document.querySelectorAll(".char-card").forEach(b => b.classList.toggle("active", b.dataset.char === charKey));
+      document.getElementById("halo-prefab-label").textContent = cfg.prefabLabel;
+      document.getElementById("halo-note").innerHTML = cfg.note;
+      document.getElementById("scene-fx-label").textContent = cfg.ppv.sceneFxLabel;
+
+      try {
+        let cached = app.charCache[charKey];
+        if (!cached) {
+          showLoading(`正在加载 ${cfg.name} (${cfg.id}) 官方 Spine、粒子光环与场景特效...`);
+          app.skeleton = null;
+          app.state = null;
+
+          const am = new spine.AssetManager(context, cfg.basePath);
+          am.loadBinary(cfg.skel);
+          am.loadTextureAtlas(cfg.atlas);
+
+          const waitSpine = new Promise((resolve, reject) => {
+            const poll = () => {
+              if (am.hasErrors()) {
+                reject(new Error("Spine 资源加载失败: " + JSON.stringify(am.getErrors())));
+                return;
+              }
+              if (am.isLoadingComplete()) {
+                resolve();
+                return;
+              }
+              requestAnimationFrame(poll);
+            };
+            poll();
+          });
+
+          await Promise.all([waitSpine, haloFX.loadForCharacter(cfg), sceneFX.loadForCharacter(cfg)]);
+
+          const atlas = am.require(cfg.atlas);
+          const skelBin = new spine.SkeletonBinary(new spine.AtlasAttachmentLoader(atlas));
+          const skelData = skelBin.readSkeletonData(am.require(cfg.skel));
+          cached = { am, skelData };
+          app.charCache[charKey] = cached;
+        } else {
+          await Promise.all([haloFX.loadForCharacter(cfg), sceneFX.loadForCharacter(cfg)]);
+        }
+
+        const { skelData } = cached;
+        document.getElementById("spine-ver-label").textContent = `Spine ${skelData.version}`;
+
+        const skeleton = new spine.Skeleton(skelData);
+        skeleton.setToSetupPose();
+
+        const stateData = new spine.AnimationStateData(skelData);
+        stateData.defaultMix = 0.25;
+        if (skelData.findAnimation("Start_Idle_01") && skelData.findAnimation("Idle_01")) {
+          stateData.setMix("Start_Idle_01", "Idle_01", 0.15);
+        }
+
+        const state = new spine.AnimationState(stateData);
+        state.addListener({
+          event: (entry, event) => {
+            if (event && event.data && event.data.name && event.data.name !== "Talk") {
+              showToast(`语音事件：<code>${event.data.name}</code>`, 2800);
+            }
+          },
+          complete: (entry) => {
+            if (entry.trackIndex === 1 && app.activeTalk !== null) {
+              app.activeTalk = null;
+              state.setEmptyAnimation(1, 0.35);
+              state.setEmptyAnimation(2, 0.35);
+              syncAnimButtons();
+            }
+          }
+        });
+
+        app.skeleton = skeleton;
+        app.state = state;
+        app.bgSplitSlotIdx = cfg.bgSplitSlotName ? skelData.slots.findIndex(s => s.name === cfg.bgSplitSlotName) : -1;
+        app.splitSlotIdx = skelData.slots.findIndex(s => s.name === cfg.splitSlotName);
+
+        resetCamera();
+        app.eyeLocalX = app.eyeLocalY = 0;
+        app.patLocalX = app.patLocalY = app.patTargetX = app.patTargetY = 0;
+        app.isPatting = false;
+        app.activeTalk = null;
+
+        playBaseAnimation("Idle_01");
+        // Open on the relaxed part of CH0294's idle loop, without posing any bones.
+        if (cfg.framing) state.getCurrent(0).trackTime = cfg.framing.idlePhase;
+        hideLoading();
+        if (isFirstLoad) {
+          showToast(`按 <kbd>Alt</kbd> + <kbd>W</kbd> 调出控制菜单`, 3200);
+        } else {
+          showToast(`已切换：${cfg.name}`, 1800);
+        }
+      } catch (err) {
+        console.error(err);
+        showError(`加载 ${cfg.name} 时出错：<br><code>${err.message || err}</code>`);
+      }
+    }
+
+    function resetCamera() {
+      if (!app.cfg) return;
+      app.camX = app.cfg.camera.x;
+      app.camY = app.cfg.camera.y;
+      app.camHeight = app.cfg.camera.height;
+      app.cropBias = app.cfg.camera.cropBias;
+      app.haloAnchor = app.cfg.camera.haloAnchor;
+      app.camZoom = 1.0;
+    }
+
+    function setHaloCamera() {
+      if (!app.cfg || !app.cfg.haloCamera) return;
+      app.camX = app.cfg.haloCamera.x;
+      app.camY = app.cfg.haloCamera.y;
+      app.camHeight = app.cfg.haloCamera.height;
+      app.cropBias = 0.48;
+      app.haloAnchor = null;
+      app.camZoom = 1.0;
+    }
+
+    function playBaseAnimation(animName) {
+      if (!app.state || !app.skeleton) return;
+      app.activeTalk = null;
+      app.isPatting = false;
+      app.state.clearTrack(1);
+      app.state.clearTrack(2);
+      app.skeleton.setToSetupPose();
+
+      if (animName === "Start_Idle_01") {
+        app.activeBaseAnim = "Start_Idle_01";
+        app.state.setAnimation(0, "Start_Idle_01", false);
+        const queued = app.state.addAnimation(0, "Idle_01", true, 0);
+        queued.listener = {
+          start: () => {
+            app.activeBaseAnim = "Idle_01";
+            syncAnimButtons();
+          }
+        };
+      } else {
+        app.activeBaseAnim = "Idle_01";
+        app.state.setAnimation(0, "Idle_01", true);
+      }
+      syncAnimButtons();
+    }
+
+    function playTalk(idx) {
+      if (!app.state || !app.skeleton) return;
+      const num = String(idx).padStart(2, "0");
+      const mName = `Talk_${num}_M`;
+      const aName = `Talk_${num}_A`;
+      const data = app.skeleton.data;
+      if (!data.findAnimation(mName)) return;
+
+      if (app.activeBaseAnim !== "Idle_01") {
+        app.activeBaseAnim = "Idle_01";
+        app.state.setAnimation(0, "Idle_01", true);
+      }
+      app.isPatting = false;
+      app.activeTalk = idx;
+      app.state.setAnimation(1, mName, false);
+      if (data.findAnimation(aName)) app.state.setAnimation(2, aName, false);
+      syncAnimButtons();
+    }
+
+    function syncAnimButtons() {
+      document.querySelectorAll(".btn[data-anim]").forEach(b => {
+        b.classList.toggle("active", app.activeTalk === null && b.dataset.anim === app.activeBaseAnim);
+      });
+      document.querySelectorAll(".btn[data-talk]").forEach(b => {
+        b.classList.toggle("active", app.activeTalk === Number(b.dataset.talk));
+      });
+      const lbl = app.activeTalk !== null ? `Talk_0${app.activeTalk}` : (app.isPatting ? "Pat_01" : app.activeBaseAnim);
+      document.getElementById("anim-state-label").textContent = lbl;
+    }
+
+    // =========================================================================
+    // Camera & Coordinate Helpers
+    // =========================================================================
+    function updateCamera() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+      const ch = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
+      if (debugCanvas.width !== cw || debugCanvas.height !== ch) {
+        debugCanvas.width = cw;
+        debugCanvas.height = ch;
+      }
+
+      const aspect = cw / ch;
+      // Cover the finite Spine backplates even on ultrawide displays. Crop
+      // vertically about the subject, not by clamping or stretching Panini UVs.
+      // Apply manual zoom after fitting so the viewer still permits inspection.
+      const fitH = Math.min(app.camHeight, (app.cfg?.camera.coverWidth || Infinity) / aspect);
+      const viewH = fitH / app.camZoom;
+      const viewW = viewH * aspect;
+      camera.setViewport(viewW, viewH);
+      camera.position.x = app.camX;
+      camera.position.y = app.camY + (app.camHeight - fitH) * app.cropBias;
+      camera.zoom = 1;
+      camera.update();
+      // Transform just the actor and attached halo, never a bone or animation key.
+      // Pivot in world space so dragging/zooming does not change the registration.
+      const base = camera.projectionView.values;
+      const actor = app.actorMvp;
+      actor.set(base);
+      const frame = app.cfg?.framing;
+      if (frame) {
+        const theta = frame.angle * Math.PI / 180;
+        const c = Math.cos(theta) * frame.scale;
+        const s = Math.sin(theta) * frame.scale;
+        const { x, y } = app.cfg.camera;
+        actor[0] = base[0] * c;
+        actor[1] = base[5] * s;
+        actor[4] = -base[0] * s;
+        actor[5] = base[5] * c;
+        actor[12] += base[0] * ((1 - c) * x + s * y);
+        actor[13] += base[5] * ((1 - c) * y - s * x + frame.offsetY);
+      }
+      gl.viewport(0, 0, cw, ch);
+    }
+
+    // Exact d=1, crop-to-fit Panini mapping for pointer input and its inverse
+    // for the debug overlay. Use the undispersed sample as the optical center.
+    function paniniScale(ndcX, toScreen) {
+      if (!app.postFxEnabled) return 1;
+      const extentX = postFX.viewX || 0;
+      const fit = 2 / (1 + Math.hypot(1, extentX));
+      const x = ndcX * extentX;
+      return toScreen ? 2 / ((1 + Math.hypot(1, x)) * fit)
+        : fit / (1 - 0.25 * x * x * fit * fit);
+    }
+
+    function screenToWorld(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const nx = (clientX - rect.left) * 2 / rect.width - 1;
+      const ny = 1 - (clientY - rect.top) * 2 / rect.height;
+      const scale = paniniScale(nx, false);
+      const m = app.actorMvp;
+      const x = nx * scale - m[12], y = ny * scale - m[13];
+      const det = m[0] * m[5] - m[1] * m[4];
+      if (!det) return { x: app.camX, y: app.camY };
+      return { x: (x * m[5] - y * m[4]) / det, y: (y * m[0] - x * m[1]) / det };
+    }
+
+    function worldToCanvasPx(wx, wy) {
+      const m = app.actorMvp;
+      const nx = m[0] * wx + m[4] * wy + m[12];
+      const ny = m[1] * wx + m[5] * wy + m[13];
+      const scale = paniniScale(nx, true);
+      return { x: (1 + nx * scale) * 0.5 * debugCanvas.width,
+               y: (1 - ny * scale) * 0.5 * debugCanvas.height };
+    }
+
+    function worldDeltaToBoneLocal(boneParent, dwx, dwy) {
+      const a = boneParent.a, b = boneParent.b, c = boneParent.c, d = boneParent.d;
+      const det = a * d - b * c;
+      if (Math.abs(det) < 1e-6) return { x: 0, y: 0 };
+      const inv = 1 / det;
+      return { x: (d * dwx - b * dwy) * inv, y: (-c * dwx + a * dwy) * inv };
+    }
+
+    // =========================================================================
+    // Interactive Gaze & Headpat (safe non-accumulating per-frame bone offsets)
+    // =========================================================================
+    function applyInteractiveBones(dt) {
+      if (!app.skeleton || app.activeBaseAnim === "Start_Idle_01") return;
+      const touchEye = app.skeleton.findBone("Touch_Eye");
+      const touchEyeKey = app.skeleton.findBone("Touch_Eye_Key");
+      const touchPointKey = app.skeleton.findBone("Touch_Point_Key");
+
+      let targetEyeX = 0, targetEyeY = 0;
+      if (app.eyeTrackEnabled && app.pointerInside && !app.menuOpen && !app.isPanning && !app.isPatting && touchEye && touchEyeKey) {
+        const wp = screenToWorld(app.pointerScreenX, app.pointerScreenY);
+        const local = worldDeltaToBoneLocal(touchEye, wp.x - touchEye.worldX, wp.y - touchEye.worldY);
+        const maxR = 140;
+        const mag = Math.hypot(local.x, local.y);
+        const clamped = mag > maxR ? maxR / mag : 1;
+        targetEyeX = local.x * clamped * 0.55;
+        targetEyeY = local.y * clamped * 0.55;
+      }
+
+      const eyeSmooth = 1 - Math.exp(-dt * 9.5);
+      app.eyeLocalX += (targetEyeX - app.eyeLocalX) * eyeSmooth;
+      app.eyeLocalY += (targetEyeY - app.eyeLocalY) * eyeSmooth;
+      if (touchEyeKey && (Math.abs(app.eyeLocalX) > 0.02 || Math.abs(app.eyeLocalY) > 0.02)) {
+        touchEyeKey.x += app.eyeLocalX;
+        touchEyeKey.y += app.eyeLocalY;
+      }
+
+      if (!app.isPatting) { app.patTargetX = 0; app.patTargetY = 0; }
+      const patSmooth = 1 - Math.exp(-dt * (app.isPatting ? 14 : 7));
+      app.patLocalX += (app.patTargetX - app.patLocalX) * patSmooth;
+      app.patLocalY += (app.patTargetY - app.patLocalY) * patSmooth;
+      if (touchPointKey && (Math.abs(app.patLocalX) > 0.02 || Math.abs(app.patLocalY) > 0.02)) {
+        touchPointKey.x += app.patLocalX;
+        touchPointKey.y += app.patLocalY;
+      }
+    }
+
+    function isNearHead(clientX, clientY) {
+      if (!app.skeleton || !app.cfg) return false;
+      const tp = app.skeleton.findBone("Touch_Point");
+      if (!tp) return false;
+      const wp = screenToWorld(clientX, clientY);
+      return Math.hypot(wp.x - tp.worldX, wp.y - tp.worldY) <= app.cfg.patRadius * tp.getWorldScaleX();
+    }
+
+    function beginPat(clientX, clientY) {
+      if (!app.state || !app.skeleton || app.activeBaseAnim === "Start_Idle_01") return;
+      app.isPatting = true;
+      app.activeTalk = null;
+      const data = app.skeleton.data;
+      if (data.findAnimation("Pat_01_M")) app.state.setAnimation(1, "Pat_01_M", false);
+      if (data.findAnimation("Pat_01_A")) app.state.setAnimation(2, "Pat_01_A", false);
+      updatePatTarget(clientX, clientY);
+      syncAnimButtons();
+    }
+
+    function updatePatTarget(clientX, clientY) {
+      if (!app.skeleton) return;
+      const tp = app.skeleton.findBone("Touch_Point");
+      if (!tp) return;
+      const wp = screenToWorld(clientX, clientY);
+      const local = worldDeltaToBoneLocal(tp, wp.x - tp.worldX, wp.y - tp.worldY);
+      const maxR = 115;
+      const mag = Math.hypot(local.x, local.y);
+      const k = mag > maxR ? maxR / mag : 1;
+      app.patTargetX = local.x * k * 0.62;
+      app.patTargetY = local.y * k * 0.62;
+    }
+
+    function endPat() {
+      if (!app.isPatting || !app.state || !app.skeleton) return;
+      app.isPatting = false;
+      app.patTargetX = 0;
+      app.patTargetY = 0;
+      const data = app.skeleton.data;
+      if (data.findAnimation("PatEnd_01_M")) {
+        app.state.setAnimation(1, "PatEnd_01_M", false);
+        app.state.addEmptyAnimation(1, 0.3, 0);
+      } else {
+        app.state.setEmptyAnimation(1, 0.3);
+      }
+      if (data.findAnimation("PatEnd_01_A")) {
+        app.state.setAnimation(2, "PatEnd_01_A", false);
+        app.state.addEmptyAnimation(2, 0.3, 0);
+      } else {
+        app.state.setEmptyAnimation(2, 0.3);
+      }
+      syncAnimButtons();
+    }
+
+    // =========================================================================
+    // Optional Bone Anchor Debug Overlay
+    // =========================================================================
+    function renderDebugOverlay() {
+      if (!app.debugBones) return;
+      debugCtx.clearRect(0, 0, debugCanvas.width, debugCanvas.height);
+      if (!app.skeleton || !app.cfg) return;
+
+      const markers = [
+        { name: app.cfg.haloPrefab.boneName, color: "#ff9ed8", radius: 10, label: app.cfg.haloPrefab.boneName + " (Halo Anchor)" },
+        { name: "Touch_Point", color: "#7ee8ff", radius: 9, label: "Touch_Point (Pat)" },
+        { name: "Touch_Eye", color: "#ffe28a", radius: 8, label: "Touch_Eye (Look)" }
+      ];
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      debugCtx.save();
+      debugCtx.font = `600 ${12 * dpr}px Consolas, monospace`;
+      debugCtx.lineWidth = 2 * dpr;
+
+      for (const m of markers) {
+        const b = app.skeleton.findBone(m.name);
+        if (!b) continue;
+        const p = worldToCanvasPx(b.worldX, b.worldY);
+        debugCtx.strokeStyle = m.color;
+        debugCtx.fillStyle = m.color;
+        debugCtx.beginPath();
+        debugCtx.arc(p.x, p.y, m.radius * dpr, 0, Math.PI * 2);
+        debugCtx.stroke();
+        debugCtx.beginPath();
+        debugCtx.arc(p.x, p.y, 3 * dpr, 0, Math.PI * 2);
+        debugCtx.fill();
+
+        const txt = `${m.label} (${Math.round(b.worldX)}, ${Math.round(b.worldY)})`;
+        const tw = debugCtx.measureText(txt).width;
+        debugCtx.fillStyle = "rgba(8, 12, 24, 0.78)";
+        debugCtx.fillRect(p.x + 14 * dpr, p.y - 11 * dpr, tw + 10 * dpr, 20 * dpr);
+        debugCtx.fillStyle = m.color;
+        debugCtx.fillText(txt, p.x + 19 * dpr, p.y + 3 * dpr);
+      }
+      debugCtx.restore();
+    }
+
+    // =========================================================================
+    // Main Render Loop
+    // =========================================================================
+    function renderLoop(now) {
+      requestAnimationFrame(renderLoop);
+      const rawDt = Math.min(0.05, Math.max(0.0001, (now - app.lastTime) / 1000));
+      app.lastTime = now;
+
+      app.fpsFrames++;
+      app.fpsAccum += rawDt;
+      if (app.fpsAccum >= 0.5) {
+        document.getElementById("fps-badge").textContent = Math.round(app.fpsFrames / app.fpsAccum) + " FPS";
+        app.fpsFrames = 0;
+        app.fpsAccum = 0;
+      }
+
+      updateCamera();
+      if (!app.skeleton || !app.state || !app.cfg) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.clearColor(0.03, 0.04, 0.08, 1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        return;
+      }
+      const dt = app.paused ? 0 : rawDt * app.speed;
+
+      // 1. Reset interactive target bones BEFORE applying animations so unkeyed bones NEVER drift/accumulate
+      const touchEyeKey = app.skeleton.findBone("Touch_Eye_Key");
+      const touchPointKey = app.skeleton.findBone("Touch_Point_Key");
+      if (touchEyeKey) touchEyeKey.setToSetupPose();
+      if (touchPointKey) touchPointKey.setToSetupPose();
+
+      // 2. Apply Spine AnimationState, inject bounded interactive offsets, and run Spine 4.2 Physics ONCE
+      app.state.update(dt);
+      app.state.apply(app.skeleton);
+      app.skeleton.updateWorldTransform(spine.Physics.none);
+      applyInteractiveBones(rawDt);
+      app.skeleton.update(dt);
+      app.skeleton.updateWorldTransform(spine.Physics.update);
+
+      // 3. Advance 1:1 Official Halo + Scene ParticleSystems
+      haloFX.update(dt);
+      sceneFX.update(dt);
+      const haloBone = app.skeleton.findBone(app.cfg.haloPrefab.boneName);
+      const haloOpts = {
+        enabled: app.haloEnabled,
+        brightness: app.haloBrightness,
+        scaleMul: app.haloScaleMul,
+        // Lobby registration is independent of both the prefab and user controls.
+        offX: app.haloOffX + (app.haloAnchor?.[0] || 0),
+        offY: app.haloOffY + (app.haloAnchor?.[1] || 0)
+      };
+
+      // 4. Begin Offscreen HDR Scene Pass (feeds into real URP Bloom + PPV Composite!)
+      postFX.beginScene(canvas.width, canvas.height);
+      gl.clearColor(0.03, 0.04, 0.08, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+
+      const drawSpineRange = (startSlot, endSlot, matrix = app.actorMvp) => {
+        if (startSlot > endSlot) return;
+        shader.bind();
+        shader.setUniformi(spine.Shader.SAMPLER, 0);
+        shader.setUniform4x4f(spine.Shader.MVP_MATRIX, matrix);
+        batcher.begin(shader);
+        skeletonRenderer.draw(batcher, app.skeleton, startSlot, endSlot);
+        batcher.end();
+        shader.unbind();
+      };
+
+      const mvp = camera.projectionView.values;
+      const totalSlots = app.skeleton.drawOrder.length;
+      const hasBgSplit = app.bgSplitSlotIdx > 0 && app.bgSplitSlotIdx < totalSlots;
+      const hasHaloSplit = app.haloDepthOrder && app.splitSlotIdx > 0 && app.splitSlotIdx < totalSlots && haloBone;
+
+      // Exact layered draw order:
+      //   [0 .. bgSplit-1] -> BG Scene FX (CH0294 Shooting Stars + Ocean Sparkles behind Mika!)
+      //   -> [bgSplit .. haloSplit-1] -> Official 1:1 Halo (DXBC shaders)
+      //   -> [haloSplit .. end] -> FG Scene FX (CH0069 Dust+Bokeh / CH0294 Foreground Bokeh)
+      let cursor = 0;
+      if (hasBgSplit) {
+        // The sky and sea plate are registered separately from the foreground skeleton.
+        const plate = app.plateMvp;
+        plate.set(mvp);
+        plate[12] += 12.0 * mvp[0];
+        plate[13] -= 4.0 * mvp[5];
+        drawSpineRange(cursor, app.bgSplitSlotIdx - 1, plate);
+        if (app.sceneFxEnabled) {
+          postFX.transferScene(true);
+          sceneFX.renderBG(mvp, app.skeleton, true, plate);
+          postFX.transferScene(false, app.postFxEnabled && app.cfg.ppv.night);
+        }
+        cursor = app.bgSplitSlotIdx;
+      }
+      if (hasHaloSplit && app.splitSlotIdx > cursor) {
+        drawSpineRange(cursor, app.splitSlotIdx - 1);
+        haloFX.render(app.actorMvp, haloBone, app.cfg, haloOpts);
+        cursor = app.splitSlotIdx;
+      }
+      const opacity = app.cfg.ppv.lightOpacity;
+      if (opacity !== undefined && app.splitSlotIdx >= cursor && app.splitSlotIdx > 0) {
+        drawSpineRange(cursor, app.splitSlotIdx - 1);
+        // Scale only the final light/shadow cards, never the face or its animation keys.
+        const tint = app.skeleton.color;
+        const alpha = tint.a;
+        try {
+          tint.a = alpha * opacity;
+          drawSpineRange(app.splitSlotIdx, totalSlots - 1);
+        } finally {
+          tint.a = alpha;
+        }
+      } else {
+        drawSpineRange(cursor, totalSlots - 1);
+      }
+      if (!hasHaloSplit && haloBone) {
+        haloFX.render(app.actorMvp, haloBone, app.cfg, haloOpts);
+      }
+      postFX.transferScene(true, app.postFxEnabled && app.cfg.ppv.night);
+      sceneFX.renderFG(mvp, app.skeleton, app.sceneFxEnabled);
+
+      // 5. Linear Bloom + Panini projection + ChromaticAberration + LiftGammaGain
+      postFX.endAndPresent(app.cfg.ppv, app.postFxEnabled, app.bloomStrength);
+
+      renderDebugOverlay();
+    }
+
+    // =========================================================================
+    // Pointer & Keyboard Controls (Alt + W opens/closes unified menu!)
+    // =========================================================================
+    canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+    canvas.addEventListener("pointerdown", e => {
+      canvas.setPointerCapture(e.pointerId);
+      app.pointerScreenX = e.clientX;
+      app.pointerScreenY = e.clientY;
+      app.pointerInside = true;
+
+      const wantPan = e.button === 1 || e.button === 2 || e.shiftKey || app.interactMode === "pan";
+      if (wantPan) {
+        app.isPanning = true;
+        app.panStartX = e.clientX;
+        app.panStartY = e.clientY;
+        app.panStartCamX = app.camX;
+        app.panStartCamY = app.camY;
+        canvas.classList.add("dragging");
+      } else if (e.button === 0) {
+        if (app.interactMode === "pat" || isNearHead(e.clientX, e.clientY)) {
+          beginPat(e.clientX, e.clientY);
+          canvas.classList.add("dragging");
+        } else {
+          app.isPanning = true;
+          app.panStartX = e.clientX;
+          app.panStartY = e.clientY;
+          app.panStartCamX = app.camX;
+          app.panStartCamY = app.camY;
+          canvas.classList.add("dragging");
+        }
+      }
+    });
+
+    canvas.addEventListener("pointermove", e => {
+      app.pointerScreenX = e.clientX;
+      app.pointerScreenY = e.clientY;
+      app.pointerInside = true;
+
+      if (app.isPanning) {
+        const rect = canvas.getBoundingClientRect();
+        const dx = (e.clientX - app.panStartX) / rect.width * camera.viewportWidth;
+        const dy = (e.clientY - app.panStartY) / rect.height * camera.viewportHeight;
+        app.camX = app.panStartCamX - dx;
+        app.camY = app.panStartCamY + dy;
+      } else if (app.isPatting) {
+        updatePatTarget(e.clientX, e.clientY);
+      } else {
+        canvas.classList.toggle("pat-hover", !app.menuOpen && (app.interactMode === "pat" || isNearHead(e.clientX, e.clientY)));
+      }
+    });
+
+    const stopPointer = () => {
+      if (app.isPanning) app.isPanning = false;
+      if (app.isPatting) endPat();
+      canvas.classList.remove("dragging");
+    };
+    canvas.addEventListener("pointerup", stopPointer);
+    canvas.addEventListener("pointercancel", stopPointer);
+    canvas.addEventListener("pointerleave", () => { app.pointerInside = false; });
+
+    canvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+      app.camZoom = Math.min(3.5, Math.max(0.45, app.camZoom * factor));
+    }, { passive: false });
+
+    // Global Keyboard Shortcuts: Alt + W toggles unified menu!
+    window.addEventListener("keydown", e => {
+      const isAltW = e.altKey && !e.ctrlKey && !e.metaKey && (e.code === "KeyW" || (e.key && e.key.toLowerCase() === "w"));
+      if (isAltW) {
+        e.preventDefault();
+        e.stopPropagation();
+        setMenuOpen(!app.menuOpen);
+        return;
+      }
+      if (e.key === "Escape" && app.menuOpen) {
+        e.preventDefault();
+        setMenuOpen(false);
+        return;
+      }
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (e.key === " ") { e.preventDefault(); togglePause(); }
+      else if (e.key === "1") loadCharacter("CH0069");
+      else if (e.key === "2") loadCharacter("CH0294");
+    });
+
+    // =========================================================================
+    // Menu UI Bindings
+    // =========================================================================
+    menuBackdrop.addEventListener("click", () => setMenuOpen(false));
+    document.getElementById("btn-close-menu").addEventListener("click", () => setMenuOpen(false));
+
+    document.querySelectorAll(".char-card").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (btn.dataset.char !== app.charKey) loadCharacter(btn.dataset.char);
+      });
+    });
+
+    document.querySelectorAll(".btn[data-anim]").forEach(btn => {
+      btn.addEventListener("click", () => playBaseAnimation(btn.dataset.anim));
+    });
+    document.querySelectorAll(".btn[data-talk]").forEach(btn => {
+      btn.addEventListener("click", () => playTalk(Number(btn.dataset.talk)));
+    });
+
+    const btnPause = document.getElementById("btn-pause");
+    function togglePause() {
+      app.paused = !app.paused;
+      btnPause.textContent = app.paused ? "继续" : "暂停";
+      btnPause.classList.toggle("active", app.paused);
+    }
+    btnPause.addEventListener("click", togglePause);
+
+    document.getElementById("btn-reset-cam").addEventListener("click", () => {
+      resetCamera();
+      showToast("已恢复标准官图取景", 1500);
+    });
+    document.getElementById("btn-halo-cam").addEventListener("click", () => {
+      setHaloCamera();
+      showToast("已切换至完整光环视角", 1500);
+    });
+    document.getElementById("btn-screenshot").addEventListener("click", () => {
+      const link = document.createElement("a");
+      const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+      link.download = `${app.charKey}_MemorialLobby_${ts}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+      showToast(`已导出高清 PNG (${canvas.width}×${canvas.height})`, 2000);
+    });
+
+    document.querySelectorAll("#interact-grid .btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        app.interactMode = btn.dataset.interact;
+        document.querySelectorAll("#interact-grid .btn").forEach(b => b.classList.toggle("active", b === btn));
+      });
+    });
+
+    document.getElementById("chk-eye-track").addEventListener("change", e => { app.eyeTrackEnabled = e.target.checked; });
+    document.getElementById("chk-halo-enabled").addEventListener("change", e => { app.haloEnabled = e.target.checked; });
+    document.getElementById("chk-halo-depth").addEventListener("change", e => { app.haloDepthOrder = e.target.checked; });
+    document.getElementById("chk-scenefx-enabled").addEventListener("change", e => { app.sceneFxEnabled = e.target.checked; });
+    document.getElementById("chk-postfx-enabled").addEventListener("change", e => { app.postFxEnabled = e.target.checked; });
+
+    const rngBloom = document.getElementById("rng-bloom");
+    rngBloom.addEventListener("input", () => {
+      app.bloomStrength = parseFloat(rngBloom.value);
+      document.getElementById("val-bloom").textContent = app.bloomStrength.toFixed(2);
+    });
+
+    const rngSpeed = document.getElementById("rng-speed");
+    rngSpeed.addEventListener("input", () => {
+      app.speed = parseFloat(rngSpeed.value);
+      document.getElementById("val-speed").textContent = `${app.speed.toFixed(2)}×`;
+    });
+
+    const rngBright = document.getElementById("rng-halo-bright");
+    rngBright.addEventListener("input", () => {
+      app.haloBrightness = parseFloat(rngBright.value);
+      document.getElementById("val-halo-bright").textContent = app.haloBrightness.toFixed(2);
+    });
+
+    const rngScale = document.getElementById("rng-halo-scale");
+    rngScale.addEventListener("input", () => {
+      app.haloScaleMul = parseFloat(rngScale.value);
+      document.getElementById("val-halo-scale").textContent = app.haloScaleMul.toFixed(2);
+    });
+
+    const rngOx = document.getElementById("rng-halo-ox");
+    const rngOy = document.getElementById("rng-halo-oy");
+    const syncOff = () => {
+      app.haloOffX = parseFloat(rngOx.value);
+      app.haloOffY = parseFloat(rngOy.value);
+      document.getElementById("val-halo-off").textContent = `${Math.round(app.haloOffX)}, ${Math.round(app.haloOffY)}`;
+    };
+    rngOx.addEventListener("input", syncOff);
+    rngOy.addEventListener("input", syncOff);
+
+    document.getElementById("btn-reset-halo").addEventListener("click", () => {
+      app.haloBrightness = 1.0; rngBright.value = "1.0";
+      document.getElementById("val-halo-bright").textContent = "1.00";
+      app.haloScaleMul = 1.0; rngScale.value = "1.0";
+      document.getElementById("val-halo-scale").textContent = "1.00";
+      app.haloOffX = 0; app.haloOffY = 0; rngOx.value = "0"; rngOy.value = "0";
+      document.getElementById("val-halo-off").textContent = "0, 0";
+      app.haloEnabled = true; document.getElementById("chk-halo-enabled").checked = true;
+      app.haloDepthOrder = true; document.getElementById("chk-halo-depth").checked = true;
+      showToast("光环参数已恢复官方 1:1 默认值", 1600);
+    });
+
+    const btnDebug = document.getElementById("btn-debug-bones");
+    btnDebug.addEventListener("click", () => {
+      app.debugBones = !app.debugBones;
+      if (!app.debugBones) debugCtx.clearRect(0, 0, debugCanvas.width, debugCanvas.height);
+      btnDebug.textContent = app.debugBones ? "骨骼锚点：开" : "骨骼锚点：关";
+      btnDebug.classList.toggle("active", app.debugBones);
+    });
+
+    // Expose safe debug hook
+    window.__lobbyViewer = {
+      setMenuOpen,
+      loadCharacter,
+      playBaseAnimation,
+      playTalk,
+      resetCamera,
+      setHaloCamera,
+      getState: () => ({
+        charKey: app.charKey,
+        loaded: !!app.skeleton,
+        menuOpen: app.menuOpen,
+        haloEnabled: app.haloEnabled
+      })
+    };
+
+    requestAnimationFrame(renderLoop);
+    loadCharacter("CH0069", true);
+  })();
+  </script>
+</body>
+</html>
