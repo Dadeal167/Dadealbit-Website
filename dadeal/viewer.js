@@ -71,7 +71,7 @@ export class Viewer{
     this.tick=t=>{
       const delta=this.last ? clamp((t-this.last)/1000,0,.065) : 0;
       this.last=t;
-      if(!document.hidden && this.main && !gl.isContextLost()){
+      if(!document.hidden && !this.el.inert && this.main && !gl.isContextLost()){
         const resized=this.viewport();
         if(!this.paused||this.dirty||resized){
           try {this.draw(this.paused?0:delta*this.speed);}
@@ -364,7 +364,13 @@ export class Viewer{
     const b=this.head;
     return b && this.canPat && Math.hypot(p.x-b.worldX,p.y-b.worldY)<clamp(340*b.getWorldScaleX(),200,510);
   }
+  cancelLongPress(){
+    if(!this.touchStart)return;
+    clearTimeout(this.touchStart.timer);
+    this.touchStart=null;
+  }
   cancelHold(){
+    this.cancelLongPress();
     if(this.held==='pat'&&this.mode==='pat')this.play('end');
     this.held=null;
     this.holdTarget=null;
@@ -372,8 +378,9 @@ export class Viewer{
   }
   events(){
     const el=this.el;
-    el.onpointerdown=e=>{
-      if(!this.main||e.button!==0||this.held||!e.isPrimary)return;
+    // Classify a touch before starting pat/pan. A stationary long press
+    // opens the drawer even over a head, and never triggers a pat first.
+    const begin=e=>{
       const p=this.world(e);
       if(this.drag){
         this.held='pan';
@@ -385,10 +392,31 @@ export class Viewer{
         this.holdTarget=p;
       }else return;
       this.pointerId=e.pointerId;
-      el.setPointerCapture(e.pointerId);
+      if(el.hasPointerCapture(e.pointerId)===false)el.setPointerCapture(e.pointerId);
     };
+    el.onpointerdown=e=>{
+      if(!e.isPrimary){this.cancelLongPress();return}
+      if(!this.main||e.button!==0||this.held)return;
+      if(e.pointerType!=='touch'){begin(e);return}
+      e.preventDefault();
+      this.cancelLongPress();
+      el.setPointerCapture(e.pointerId);
+      this.touchStart={event:e,timer:setTimeout(()=>{
+        this.touchStart=null;
+        this.pointer=null;
+        if(!document.hidden&&el.hasPointerCapture(e.pointerId))this.notify('menu');
+      },530)};
+    };
+    el.addEventListener('contextmenu',e=>{
+      if(this.touchStart||e.pointerType==='touch'||matchMedia('(pointer:coarse)').matches)e.preventDefault();
+    });
     el.onpointermove=e=>{
       if(!this.main||!e.isPrimary)return;
+      const start=this.touchStart?.event;
+      if(start&&e.pointerId===start.pointerId){
+        if(Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)<=10)return;
+        this.cancelLongPress();begin(start);
+      }
       const p=this.world(e);
       this.pointer=p;
       if(this.held==='pan'){
@@ -400,10 +428,12 @@ export class Viewer{
       el.classList.toggle('pat',!this.drag&&this.near(p));
     };
     el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{
+      if(e.pointerId===this.touchStart?.event.pointerId)this.cancelLongPress();
       if(e.pointerId===this.pointerId)this.cancelHold();
       if(e.pointerType!=='mouse')this.pointer=null;
     };
     el.onpointerleave=()=>{this.pointer=null;};
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)this.cancelHold()});
     window.addEventListener('blur',()=>{this.cancelHold();this.pointer=null;});
     el.addEventListener('wheel',e=>{
       e.preventDefault();

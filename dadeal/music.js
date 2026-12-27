@@ -123,7 +123,11 @@ export function createMusic({$,icon,get,save,toast}){
       const until=end>0?Math.min(end,buffer.duration):buffer.duration;
       next.loopStart=start>=0&&start<until?start:0;
       next.loopEnd=until;
-      next.connect(gain);updateVolume();next.start();
+      // A new song fades in; an unchanged track keeps its playback clock.
+      gain.gain.cancelScheduledValues(ctx.currentTime);
+      gain.gain.setValueAtTime(0,ctx.currentTime);
+      gain.gain.linearRampToValueAtTime((+volume.value/100)*(track[3]??1),ctx.currentTime+.38);
+      next.connect(gain);next.start();
       source=next;active=name;
     }catch(e){
       if(ticket!==serial)return;
@@ -198,6 +202,14 @@ export function createMusic({$,icon,get,save,toast}){
   }
   window.addEventListener('pagehide',()=>{enabled=false;stop();refresh()});
   refresh();
-  return {load,select,toggle,pauseScene,clear:()=>select(null)};
+  function leaving(next){
+    if(!enabled||!source||!gain||!ctx)return;
+    const target=config?.tracks[config.lobbies[next.id]];
+    if(active===target?.[0])return;
+    const now=ctx.currentTime;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(0,now,.052);
+  }
+  return {load,select,toggle,pauseScene,leaving,clear:()=>select(null)};
 }
 

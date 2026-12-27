@@ -6,31 +6,36 @@
   <meta name="theme-color" content="#212640">
   <title>Dadealbit Memorial_lobby</title>
   <link rel="icon" type="image/png" sizes="96x96" href="./icon.png">
-  <link rel="stylesheet" href="./style.css?v=ml3">
+  <link rel="stylesheet" href="./style.css?v=ml4">
   <script src="./spine.js" defer></script>
-  <script src="./app.js?v=ml3" type="module"></script>
+  <script src="../assets/pointer.js?v=2" defer></script>
+  <script src="./app.js?v=ml4" type="module"></script>
 </head>
+
 <body>
-<canvas id="scene" aria-label="记忆大厅画面。按住头部并拖动可以摸头，滚轮可缩放。"></canvas>
-<div id="shade"></div>
-<header class="chrome">
-  <button id="open" title="角色库 (Alt + W)" aria-haspopup="dialog">
-    <img class="brand-icon" src="./logo.webp" width="28" height="28" alt="">角色库 <i data-icon="down"></i>
-  </button>
-  <div class="glass tools">
-    <button id="music" title="背景音乐 (M)" aria-label="背景音乐" aria-controls="musicPanel" aria-expanded="false" data-icon="note"></button>
-    <button id="settings" title="播放与镜头" aria-label="播放与镜头" data-icon="tune"></button>
-    <button id="hide" title="隐藏界面 (H)" aria-label="隐藏界面" data-icon="eye"></button>
-    <button id="fullscreen" title="全屏 (F)" aria-label="全屏" data-icon="expand"></button>
-  </div>
-</header>
-<div id="controls" class="chrome">
-  <section class="identity">
-    <div id="school"></div>
-    <div class="headline"><h1 id="actor">Dadealbit Memorial_lobby</h1><button id="heart" title="收藏当前版本" aria-label="收藏当前版本" data-icon="heart"></button></div>
-    <div id="costumes" aria-label="切换服装版本"></div>
-  </section>
-  <div class="dock glass">
+<canvas id="scene" tabindex="0" aria-keyshortcuts="Alt+W" aria-label="记忆大厅。按 Alt 加 W 或长按画面打开菜单；在头部拖动可以摸头。"></canvas>
+<canvas id="transition" hidden aria-hidden="true"></canvas>
+<div id="loading" class="sr" role="status"><span id="message">正在打开记忆大厅…</span></div>
+<dialog id="library" aria-labelledby="brand">
+  <aside id="panel">
+    <div class="deck">
+      <header class="bar">
+        <img class="brand-icon" src="./logo.webp" width="35" height="35" alt="">
+        <h1 id="brand">Dadealbit Memorial_lobby</h1>
+        <button id="fullscreen" title="全屏 (F)" aria-label="全屏" data-icon="expand"></button>
+        <button id="closeLib" title="收起菜单 (Esc)" aria-label="收起菜单" data-icon="close" autofocus></button>
+      </header>
+      <section id="controls" hidden aria-label="当前大厅">
+        <div class="identity">
+          <div id="portrait"></div>
+          <div class="nameplate">
+            <div id="school"></div>
+            <h2 id="actor"></h2>
+          </div>
+          <button id="heart" title="收藏当前版本" aria-label="收藏当前版本" data-icon="heart"></button>
+        </div>
+        <div id="costumes" aria-label="切换服装版本"></div>
+  <div class="dock">
     <div class="transport">
       <button id="prev" title="上一组 (←)" aria-label="上一组" data-icon="prev"></button>
       <button id="pause" title="暂停 (空格)" aria-label="暂停" data-icon="pause"></button>
@@ -41,12 +46,35 @@
     <button class="action" id="pat" title="开始或结束摸头"><i data-icon="hand"></i><span>摸头</span></button>
     <div class="speech" id="speech">
       <button id="talk" title="播放下一段对话动作 (T)"><i data-icon="chat"></i><span>对话</span></button>
-      <button id="talkList" title="选择对话动作" aria-label="选择对话动作" data-icon="up"></button>
+      <button id="talkList" title="选择对话动作" aria-label="选择对话动作" data-icon="down" aria-expanded="false" aria-controls="lines"></button>
     </div>
   </div>
-</div>
-<section id="musicPanel" class="popup" hidden aria-label="背景音乐设置">
-  <div class="row"><strong>背景音乐</strong><button class="x" data-close data-icon="close" aria-label="关闭背景音乐设置"></button></div>
+        <section id="lines" hidden aria-label="选择对话动作"><div id="phrases"></div></section>
+      </section>
+    </div>
+    <div class="browser">
+      <nav id="sections" aria-label="菜单栏目">
+        <button id="browse" aria-controls="catalog" aria-pressed="true"><i data-icon="group"></i>角色库<span id="libraryCount"></span></button>
+        <button id="music" aria-controls="musicPanel" aria-pressed="false" title="背景音乐 (M)"><i data-icon="note"></i>音乐</button>
+        <button id="settings" aria-controls="options" aria-pressed="false"><i data-icon="tune"></i>设置</button>
+      </nav>
+      <section id="catalog" aria-label="角色库">
+        <div class="filters">
+          <div class="searchLine">
+            <label class="query"><i data-icon="search"></i><input type="search" id="query" placeholder="搜索角色、服装或编号" aria-label="搜索角色、服装或编号" autocomplete="off"></label>
+            <button id="filter" title="学园与服装" aria-label="学园与服装筛选" aria-expanded="false" aria-controls="selectors" data-icon="filter"></button>
+          </div>
+          <div class="selectors" id="selectors" hidden>
+            <select id="schoolSelect" aria-label="按学园筛选"><option value="">全部学园</option></select>
+            <select id="variant" aria-label="按服装筛选"><option value="">全部服装</option></select>
+          </div>
+          <nav id="tabs" aria-label="角色分类"><button data-tab="all" class="chosen">全部</button><button data-tab="saved">收藏</button><button data-tab="multi">多人</button><button data-tab="unknown">待核对</button></nav>
+        </div>
+        <div id="results" aria-label="大厅列表"></div>
+        <footer><span id="resultCount"></span><button id="resetList">清空筛选</button></footer>
+      </section>
+      <section class="page" id="musicPanel" hidden aria-label="背景音乐">
+        <h3>背景音乐</h3>
   <div class="nowPlaying">
     <button id="musicToggle" title="播放音乐 (M)" aria-label="播放音乐" data-icon="play"></button>
     <div><strong id="trackTitle">读取曲目…</strong><span id="trackState" role="status">随大厅切换</span></div>
@@ -55,44 +83,33 @@
   <div id="musicPicker" hidden>
     <button id="musicImport">选择 MediaPatch 文件夹</button>
     <input type="file" id="musicFiles" multiple webkitdirectory hidden>
-    <p id="musicTip">只在本机读取配乐，不上传。刷新网页后需重新选择。</p>
+    <p id="musicTip">配乐不上传，刷新后需重新选择。</p>
   </div>
 </section>
-<section id="options" class="popup" hidden aria-label="播放器设置">
-  <div class="row"><strong>播放与镜头</strong><button class="x" data-close data-icon="close" aria-label="关闭设置"></button></div>
+
+      <section id="options" class="page" hidden aria-label="播放器设置">
+        <h3>播放与镜头</h3>
   <div class="row"><label for="speed">播放速度</label><select id="speed"><option value=".5">0.5 ×</option><option value=".75">0.75 ×</option><option value="1" selected>1.0 ×</option><option value="1.25">1.25 ×</option><option value="1.5">1.5 ×</option><option value="2">2.0 ×</option></select></div>
   <div class="row"><label for="zoom">镜头缩放</label><output id="percent" for="zoom">100%</output></div>
   <input id="zoom" aria-label="镜头缩放" type="range" min="65" max="300" value="100">
   <label class="row">视线跟随<input type="checkbox" id="follow" checked></label>
   <label class="row">允许拖动镜头<input type="checkbox" id="drag"></label>
   <button id="reset">恢复默认镜头</button>
-  <p>按住角色头部拖动即可摸头。滚轮缩放，H 键隐藏界面，Alt + W 打开角色库。</p>
-</section>
-<section id="lines" class="popup" hidden aria-label="选择对话动作">
-  <div class="row"><strong>对话动作</strong><button class="x" data-close data-icon="close" aria-label="关闭对话选择"></button></div>
-  <div id="phrases"></div>
-  <p>仅播放骨骼中的对话动作，不含语音。</p>
-</section>
-<dialog id="library" aria-label="角色库">
-  <div class="drawerTitle">
-    <img class="brand-icon" src="./logo.webp" width="40" height="40" alt="">
-    <div class="brand"><h2>Dadealbit Memorial_lobby</h2><span>角色库 · <span id="libraryCount"></span></span></div>
-    <button id="closeLib" class="x" aria-label="关闭角色库" title="关闭 (Esc)" data-icon="close"></button>
-  </div>
-  <div class="filters">
-    <label class="query"><i data-icon="search"></i><input type="search" placeholder="搜索角色、服装或编号" aria-label="搜索角色、服装或编号" id="query" autocomplete="off" autofocus></label>
-    <div class="selectors">
-      <select id="schoolSelect" aria-label="按学园筛选"><option value="">全部学园</option></select>
-      <select id="variant" aria-label="按服装筛选"><option value="">全部服装</option></select>
+
+        <div id="pointerOptions" hidden>
+          <h3>鼠标</h3>
+          <label class="row">编辑器指针<input type="checkbox" id="cursorOn" checked></label>
+          <div class="row"><label for="pointerMode">鼠标特效</label>
+            <select id="pointerMode"><option value="clickTrail">点击与拖尾</option><option value="click">仅点击</option><option value="off">关闭</option></select>
+          </div>
+        </div>
+        <p class="desktopHelp">Alt + W 打开或收起菜单，空格暂停，方向键切换大厅。滚轮缩放，在角色头部拖动可以摸头。</p>
+        <p class="touchHelp">长按画面打开菜单。轻触菜单外侧收起，在角色头部拖动可以摸头。</p>
+      </section>
     </div>
-    <nav id="tabs"><button data-tab="all" class="chosen">全部</button><button data-tab="saved">收藏</button><button data-tab="multi">多人</button><button data-tab="unknown">待核对</button></nav>
-  </div>
-  <div id="results"></div>
-  <div class="libraryBottom"><span id="resultCount"></span><button id="resetList">清空筛选</button></div>
+  </aside>
 </dialog>
-<div id="loading" role="status"><img class="brand-icon" src="./logo.webp" alt="" width="74" height="74"><strong>Dadealbit Memorial_lobby</strong><span id="message">正在打开记忆大厅…</span></div>
 <div id="toast" role="status" hidden></div>
-<button id="restore" hidden aria-label="显示界面" title="显示界面 (H)" data-icon="eye"></button>
 <section id="error" class="popup" hidden role="alert">
   <strong>这组大厅暂时无法打开</strong><p id="reason"></p>
   <button id="retry">重试</button><button id="choose">选择其他角色</button>
