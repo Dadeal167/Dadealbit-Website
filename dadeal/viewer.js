@@ -1,4 +1,5 @@
 // Local Spine 4.2 scene player. Nothing is written back to skeleton data or textures.
+import {OfficialLobbyFX} from './official-fx.js';
 const sp = window.spine;
 const clamp = (x,a,b) => Math.max(a, Math.min(b,x));
 // Some older animations have FX outside the actual painted backplate.
@@ -58,6 +59,8 @@ export class Viewer{
     this.renderer=new sp.SkeletonRenderer(this.ctx,true);
     this.renderer.premultipliedAlpha=false;
     this.camera=new sp.OrthoCamera(3200,1920);
+    this.fx=new OfficialLobbyFX(gl);
+    this.effects=null;
     this.events();
     this.tick=t=>{
       const delta=this.last ? clamp((t-this.last)/1000,0,.065) : 0;
@@ -109,6 +112,8 @@ export class Viewer{
   clear(){
     this.cancelHold();
     this.pointer=null;
+    this.fx.releaseScene(this.effects);
+    this.effects=null;
     for(const l of this.layers)l.atlas.dispose();
     this.layers=[];
     this.main=null;
@@ -140,6 +145,9 @@ export class Viewer{
       this.canPat=!!main.data.findAnimation('Pat_01_M');
       this.resetCamera();
       this.play('idle');
+      const effects=await this.fx.prepare(item,main,signal);
+      signal.throwIfAborted();
+      this.effects=effects;
       this.viewport();
       this.draw(0);
       this.last=performance.now();
@@ -267,9 +275,35 @@ export class Viewer{
       else{this.mode='idle';this.notify('state');}
     }
     this.frame();
-    const {gl,shader,batcher}=this;
+    const {gl}=this;
+    if(this.effects){
+      this.fx.beginScene(this.effects,this.el.width,this.el.height);
+      gl.clearColor(.07,.09,.16,1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      this.drawLayers(dt);
+      this.fx.transferScene(this.effects,true);
+      this.fx.render(this.effects,this.camera.projectionView.values,this.main.skeleton,dt);
+      this.fx.present(this.effects);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.viewport(0,0,this.el.width,this.el.height);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(true);
+      return;
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.viewport(0,0,this.el.width,this.el.height);
     gl.clearColor(.07,.09,.16,1);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    this.drawLayers(dt);
+  }
+  drawLayers(dt){
+    const {gl,shader,batcher}=this;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
     shader.bind();
     shader.setUniformi(sp.Shader.SAMPLER,0);
     shader.setUniform4x4f(sp.Shader.MVP_MATRIX,this.camera.projectionView.values);

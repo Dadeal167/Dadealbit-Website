@@ -18,3 +18,5 @@ node scripts/package-editor.mjs "../Dadealbit/dist/online" 1.2.2
 
 记忆大厅合集播放器位于 `dadeal/`，访问 <https://dadealbit.xyz/dadeal/>。它由本地播放器静态导出：
 入口按姓名拼音首字母排序，285 组大厅的数据位于 `dadeal/library.json`，纹理为 WebP，骨骼为浏览器端解压的 gzip 文件。
+
+`dadeal/` 同时包含 282 组非未花大厅的官方特效：`official/lobby/` 为官方特效定义，`official/tex/` 为特效贴图，`official/mesh/` 为 3D 特效网格；`official-fx.js` 与 `official-post.js` 实现粒子／网格模拟、HDR 合成与 URP 风格后期。未花两组及 `Airi0_home` 没有官方特效定义，仍按原 Spine 方式播放。
