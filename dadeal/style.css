@@ -57,7 +57,7 @@ h1,h2,p{margin:0}h1{font-size:clamp(32px,3.4vw,56px);letter-spacing:.04em;line-h
 #restore:hover,#restore:focus-visible,#restore.peek{opacity:1}
 .popup,dialog{background:rgba(251,252,255,.98);box-shadow:0 18px 64px #0a152a47;border:1px solid #ffffff96;color:#1b2a4c}
 .popup{position:fixed;z-index:4;border-radius:20px;right:var(--pad);width:min(314px,calc(100vw - 32px));padding:15px 19px 18px;max-height:calc(100dvh - 118px);overflow:auto}
-#options{top:max(84px,calc(env(safe-area-inset-top) + 56px))}
+#options,#musicPanel{top:max(84px,calc(env(safe-area-inset-top) + 56px))}
 #lines{bottom:max(110px,calc(env(safe-area-inset-bottom) + 76px))}
 .row,.libraryBottom{justify-content:space-between;gap:20px}
 .row{min-height:40px;font-size:14px}
@@ -137,7 +137,7 @@ h2{font-size:22px}
   .transport{gap:1px}.transport button{width:31px;height:35px}#pause{width:36px;height:36px}
   .action{width:36px;height:36px;padding:0}.action span{display:none}
   #talk{padding:0 6px 0 10px;gap:4px;font-size:13px;height:36px}#talkList{width:27px;height:36px;gap:4px}
-  #lines{bottom:85px}#options{top:64px}
+  #lines{bottom:85px}#options,#musicPanel{top:64px}
   #library{margin:0;height:100dvh;width:min(400px,100vw);border-radius:0}
   .filters{padding:0 16px}.drawerTitle{padding:16px}.entry{gap:9px;padding:9px}
   .query input{font-size:16px}.popup{max-height:calc(100dvh - 96px)}
@@ -158,3 +158,18 @@ h2{font-size:22px}
 #message{opacity:.82;font-size:14px}
 @media(max-width:370px){.drawerTitle{gap:7px;padding-inline:13px}.drawerTitle img{width:34px;height:34px}.brand h2{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.brand-icon{content:url("./icon.png")}}
+
+#music{position:relative}
+#music[aria-expanded=true]{background:#ffffff30}
+#music.playing::after{content:"";width:7px;height:7px;border-radius:50%;background:#94f7dd;position:absolute;right:5px;bottom:6px;box-shadow:0 0 0 1.5px #293658}
+.nowPlaying{display:flex;align-items:center;gap:12px;margin:8px 0 12px;padding:14px;background:#eaf0ff;border-radius:15px}
+.nowPlaying div{min-width:0;display:grid;gap:4px}
+#trackTitle{font-size:15px;overflow-wrap:anywhere}
+#trackState{font-size:12px;line-height:1.5;color:#526180}
+#musicToggle{width:40px;height:40px;flex:none;border-radius:50%;background:#4263ce;color:#fff}
+#musicToggle:hover{background:#3051bd}
+.musicVolume{display:flex;gap:12px}
+#musicVolume{flex:1;accent-color:#4263ce;min-width:0;margin:0;cursor:pointer}
+#volumeValue{width:40px;text-align:right;font-variant-numeric:tabular-nums}
+#musicImport{background:#e9efff;color:#304fae;border-radius:11px;font-size:14px;margin-top:8px;padding:10px 5px;width:100%}
+@media(max-width:357px){.tools button{width:32px}#open{padding:0 8px;gap:3px}}

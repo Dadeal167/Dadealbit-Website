@@ -1,0 +1,203 @@
+// Music stays on the owner's computer. The public site has only a lookup
+// table; all audio comes from a user-selected file or the loopback player.
+const ascii=new TextDecoder('ascii');
+const local=['127.0.0.1','localhost'].includes(location.hostname);
+const titleOf=n=>n.replace(/^Theme_/,'Theme ').replaceAll('_',' ');
+const cleanVolume=n=>Math.max(0,Math.min(100,Number.isFinite(n)?n:30));
+
+async function matchDirectory(files,names){
+  const found=new Map(), numeric=new Map(), wanted=new Map();
+  for(const name of names)wanted.set(name.toLowerCase()+'.ogg',name);
+  let catalog;
+  for(const file of files){
+    const key=file.name.toLowerCase();
+    if(wanted.has(key))found.set(wanted.get(key),file);
+    else if(key==='mediacatalog.bytes')catalog=file;
+    else if(/^\d+_\d+$/.test(key)){
+      const keyId=key.split('_')[1];
+      if(!numeric.has(keyId))numeric.set(keyId,[]);
+      numeric.get(keyId).push(file);
+    }
+  }
+  if(catalog&&catalog.size<16*1024*1024){
+    const buffer=await catalog.arrayBuffer();
+    const bytes=new DataView(buffer),str=ascii.decode(buffer);
+    const pattern=/(?:GameData|Prologue)\\Audio\\BGM\\([A-Za-z0-9_ -]+)\.ogg/gi;
+    for(const m of str.matchAll(pattern)){
+      const name=m[1],leaf=name+'.ogg',off=m.index+m[0].length+8;
+      const end=off+leaf.length;
+      if(!names.has(name)||str.slice(off,end)!==leaf||end+12>buffer.byteLength)continue;
+      if(bytes.getUint32(end+4,true)!==0)continue;
+      const candidates=numeric.get(String(bytes.getUint32(end+8,true)))||[];
+      for(const file of candidates){
+        const f=file.handle?await file.handle.getFile():file;
+        if(f.size===bytes.getUint32(end,true)){found.set(name,f);break}
+      }
+    }
+  }
+  return found;
+}
+
+// Use a read-only picker where possible; never enumerate unrelated subfolders.
+async function directoryFiles(folder){
+  const files=[];
+  for await(const [name,handle] of folder.entries()){
+    if(handle.kind==='directory'&&name.toLowerCase()==='catalog'){
+      try{files.push(await (await handle.getFileHandle('MediaCatalog.bytes')).getFile())}catch{}
+    }else if(handle.kind==='file'&&(/\.ogg$/i.test(name)||name.toLowerCase()==='mediacatalog.bytes')){
+      files.push(await handle.getFile());
+    }else if(handle.kind==='file'&&/^\d+_\d+$/.test(name)){
+      // Delay opening non-OGG assets: use the numeric catalog suffix first.
+      files.push({name,handle});
+    }
+  }
+  return files;
+}
+
+export function createMusic({$,icon,get,save,toast}){
+  let ctx,gain,source,config,item,track,active,serial=0,request,enabled=false,paused=false;
+  let files=new Map(),busy=false,failure='',titles=new Set(),initial=true;
+  const volume=$('musicVolume');
+  volume.value=cleanVolume(Number(get('musicVolume')??30));
+  const updateVolume=()=>{
+    $('volumeValue').value=volume.value+'%';
+    if(ctx&&gain)gain.gain.setTargetAtTime((+volume.value/100)*(track?.[3]??1),ctx.currentTime,.025);
+  };
+  volume.oninput=()=>{updateVolume();save('musicVolume',volume.value)};
+  updateVolume();
+
+  const fromServer=()=>local&&!!track&&item?.localBgm===track[0];
+  const available=()=>track&&(files.has(track[0])||fromServer());
+  function refresh(){
+    const playing=!!source&&enabled&&!paused;
+    $('music').classList.toggle('playing',playing);
+    $('music').title=playing?'正在播放 · '+titleOf(track[0]):'背景音乐 (M)';
+    $('trackTitle').textContent=track?titleOf(track[0]):initial?'读取曲目…':'暂无对应曲目';
+    $('musicToggle').disabled=!track||busy;
+    icon($('musicToggle'),enabled&&available()?'pause':'play');
+    $('musicToggle').title=enabled&&available()?'关闭音乐 (M)':available()?'播放音乐 (M)':'选择本机曲库';
+    $('musicToggle').setAttribute('aria-label',$('musicToggle').title);
+    $('trackState').textContent=failure||(busy?'正在匹配本机曲库…':!track?'随大厅切换':
+      !available()?'尚未连接本机曲库':!enabled?'已就绪 · 随大厅切换':paused?'随画面暂停':
+      !source?'正在载入…':ctx.state!=='running'?'等待浏览器允许播放':'正在播放 · 循环');
+    $('musicPicker').hidden=fromServer()&&!files.size;
+    $('musicImport').disabled=busy;
+    $('musicImport').textContent=files.size?'更换曲库 · '+files.size+' / '+titles.size+' 首':'选择 MediaPatch 文件夹';
+  }
+  function stop(){
+    serial++;request?.abort();request=null;
+    if(source){source.onended=null;source.stop();source.disconnect();source=null}
+    active=null;
+  }
+  function wake(){
+    if(!ctx){
+      ctx=new AudioContext();
+      gain=ctx.createGain();gain.gain.value=0;gain.connect(ctx.destination);
+      ctx.onstatechange=refresh;
+    }
+    if(ctx.state!=='running'&&!paused)ctx.resume().catch(()=>{failure='请再次点击播放';refresh()});
+  }
+  async function play(){
+    if(!enabled||!available()){stop();refresh();return}
+    if(source&&active===track[0]){updateVolume();refresh();return}
+    stop();
+    const ticket=serial,name=track[0],file=files.get(name);
+    const abort=request=new AbortController();
+    refresh();
+    try{
+      let data;
+      if(file)data=await file.arrayBuffer();
+      else{
+        if(!fromServer())throw Error('No local audio');
+        const response=await fetch('./music/'+encodeURIComponent(name)+'.ogg',{signal:abort.signal});
+        if(!response.ok)throw Error('BGM '+response.status);
+        data=await response.arrayBuffer();
+      }
+      if(ticket!==serial)return;
+      if(ascii.decode(data.slice(0,4))!=='OggS')throw Error('Not Ogg');
+      const buffer=await ctx.decodeAudioData(data);
+      if(ticket!==serial)return;
+      const next=ctx.createBufferSource();
+      next.buffer=buffer;next.loop=true;
+      const [,start,end]=track;
+      const until=end>0?Math.min(end,buffer.duration):buffer.duration;
+      next.loopStart=start>=0&&start<until?start:0;
+      next.loopEnd=until;
+      next.connect(gain);updateVolume();next.start();
+      source=next;active=name;
+    }catch(e){
+      if(ticket!==serial)return;
+      failure='曲目不可用，请检查 OGG 或浏览器支持';
+      enabled=false;stop();toast(failure);
+    }
+    refresh();
+  }
+  async function importFiles(list){
+    if(!config||busy)return;
+    busy=true;failure='';refresh();
+    try{
+      const result=await matchDirectory(list,titles);
+      if(!result.size)throw Error('No tracks');
+      files=result;stop();
+      toast('已匹配 '+files.size+' / '+titles.size+' 首本地音乐');
+      if(available()){wake();enabled=true;play()}
+      else failure='该目录中没有当前曲目';
+    }catch{failure='未找到可用曲目，请选择 MediaPatch 目录';toast(failure)}
+    finally{busy=false;refresh()}
+  }
+  async function choose(){
+    if(!config||busy)return;
+    try{
+      wake();
+      if(!window.showDirectoryPicker){$('musicFiles').click();return}
+      const folder=await window.showDirectoryPicker({mode:'read'});
+      busy=true;refresh();
+      const list=await directoryFiles(folder);busy=false;
+      await importFiles(list);
+    }catch(e){
+      busy=false;refresh();
+      if(e.name!=='AbortError')$('musicFiles').click();
+    }
+  }
+  $('musicImport').onclick=choose;
+  $('musicFiles').onchange=e=>{
+    const list=Array.from(e.target.files);e.target.value='';
+    if(list.length)importFiles(list);
+  };
+  function toggle(){
+    if(busy||!track)return;
+    if(enabled&&available()){enabled=false;stop();ctx?.suspend().catch(()=>{});refresh();return}
+    if(!available()){choose();return}
+    try{wake();failure='';enabled=true;play()}
+    catch{failure='浏览器未开启音频';enabled=false;refresh()}
+  }
+  $('musicToggle').onclick=toggle;
+  function select(next){
+    item=next;failure='';
+    track=config?.tracks[config.lobbies[item?.id]];
+    if(!item||!enabled||!available()){stop();refresh();return}
+    play();
+  }
+  function pauseScene(value){
+    if(paused===value)return;
+    paused=value;
+    if(ctx&&enabled){
+      if(paused)ctx.suspend().catch(()=>{});
+      else wake();
+    }
+    refresh();
+  }
+  async function load(){
+    try{
+      const r=await fetch('./bgm.json?v=ml3');
+      if(!r.ok)throw Error('BGM map');
+      config=await r.json();
+      titles=new Set(Object.values(config.tracks).map(t=>t[0]));
+      initial=false;select(item);
+    }catch{initial=false;failure='曲目表加载失败，请刷新';refresh()}
+  }
+  window.addEventListener('pagehide',()=>{enabled=false;stop();refresh()});
+  refresh();
+  return {load,select,toggle,pauseScene,clear:()=>select(null)};
+}
+
