@@ -662,6 +662,13 @@
         camera: { x: 9, y: 958, height: 1934, coverWidth: 3400, cropBias: 0.33, haloAnchor: [-46, 92] },
         // Measured framing of the character plane, independent of the sky/horizon.
         framing: { angle: 1.24, scale: 0.996, offsetY: 2, idlePhase: 2.24 },
+        // Project near/far orbit particles in the lobby camera only.
+        // Relative azimuth (radians), orbital parallax, apparent size.
+        orbitView: [
+          { phase: 0.006, depth: 1.003, size: 1.04 },
+          { phase: -0.926, depth: 0.582, size: 0.58 },
+          { phase: -1.81, depth: 1.319, size: 0.78, roll: -0.82 }
+        ],
         haloCamera: { x: 20, y: 1290, height: 1880 },
         bgSplitSlotName: "R_Wing_2",
         splitSlotName: "FX_light_02",
@@ -889,6 +896,11 @@
       varying mediump vec4 v_color;
       uniform float u_mode;    // 0 black-background sprite, 1 alpha flare, 2 bokeh atlas
       uniform float u_floor;   // Small black floor subtraction (e.g. 0.015 for FX_Dirt_01_F_01)
+      // Four nearby samples soften the flare in linear light, not the sea bokeh.
+      vec3 flareTap(vec2 uv) {
+        vec4 t = texture2D(u_tex, uv);
+        return pow(t.rgb, vec3(2.2)) * t.a;
+      }
       void main() {
         vec2 uv = u_uvRect.xy + v_uv * u_uvRect.zw;
         vec4 tex = texture2D(u_tex, uv);
@@ -902,6 +914,19 @@
           lin = mix(lin, vec3(0.28 * pupil), 0.72);
         }
         lin *= v_color.rgb * v_color.a;
+        if (u_mode > 0.5 && u_mode < 1.5) {
+          // Chromatic core, increasingly white diffraction along the four rays.
+          vec2 d = vec2(0.013);
+          vec3 scattered = (flareTap(uv + d) + flareTap(uv - d)
+                          + flareTap(uv + vec2(d.x, -d.y)) + flareTap(uv + vec2(-d.x, d.y))) * 0.25;
+          lin = mix(lin, scattered * v_color.rgb * v_color.a, 0.58);
+          vec2 axis = abs(v_uv - vec2(0.5));
+          float radiance = dot(lin, vec3(0.25, 0.5, 0.25));
+          float ray = smoothstep(0.025, 0.13, max(axis.x, axis.y))
+                    * (1.0 - smoothstep(0.012, 0.05, min(axis.x, axis.y)));
+          vec3 tint = (v_color.r < v_color.g) ? vec3(1.07, 1.25, 1.74) : vec3(0.95, 0.8, 1.32);
+          lin = mix(lin * 0.93, radiance * tint, 0.78 * ray);
+        }
         gl_FragColor = vec4(lin, 0.0);
       }
     `;
@@ -1175,25 +1200,51 @@
         };
       }
 
-      _loadTex(url, repeat) {
+      _uploadTex(img, repeat) {
+        const gl = this.gl;
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        // Flip Y on upload so v=0 is bottom and v=1 is top (exact match to Unity UVs!)
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); // Immediately restore for Spine!
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        const wrap = repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+        return { tex, width: img.width, height: img.height };
+      }
+
+      // Cache two padded copies of tile 0: near and far points have different diffusion.
+      // The full halo view and the mesh materials still use the unmodified atlas.
+      _softDot(atlas) {
+        const tile = atlas.width / 8;
+        const pad = document.createElement("canvas");
+        pad.width = 4 * tile;
+        pad.height = 2 * tile;
+        const ctx = pad.getContext("2d");
+        if (!ctx) return null;
+        ctx.shadowColor = "rgba(255, 80, 235, 0.95)";
+        for (const [column, spread] of [[0, 0.082], [1, 0.275]]) {
+          ctx.shadowBlur = tile * spread;
+          ctx.filter = "blur(" + (tile * spread * 0.158) + "px)";
+          ctx.drawImage(atlas, 0, 0, tile, tile, (2 * column + 0.5) * tile, tile / 2, tile, tile);
+        }
+        return this._uploadTex(pad, false).tex;
+      }
+
+      _loadTex(url, repeat, diffuseDot = false) {
         return new Promise((resolve, reject) => {
           const img = new Image();
           img.crossOrigin = "anonymous";
           img.onload = () => {
-            const gl = this.gl;
-            const tex = gl.createTexture();
-            gl.bindTexture(gl.TEXTURE_2D, tex);
-            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-            // Flip Y on upload so v=0 is bottom and v=1 is top (exact match to Unity UVs!)
-            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); // Immediately restore for Spine!
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-            const wrap = repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
-            resolve({ tex, width: img.width, height: img.height });
+            try {
+              const asset = this._uploadTex(img, repeat);
+              if (diffuseDot) asset.softDot = this._softDot(img);
+              resolve(asset);
+            } catch (err) { reject(err); }
           };
           img.onerror = () => reject(new Error("Failed to load official FX texture: " + url));
           img.src = url;
@@ -1212,7 +1263,7 @@
             if (!r.ok) throw new Error("Failed to load official_halo_meshes.json");
             return r.json();
           }),
-          this._loadTex(dir + "FX_TEX_Halo_01.png", false),
+          this._loadTex(dir + "FX_TEX_Halo_01.png", false, !!cfg.orbitView),
           this._loadTex(dir + cfg.trailTexFile, false),
           this._loadTex(dir + "FX_TEX_Noise_03.png", true),
           this._loadTex(dir + "FX_TEX_CH0069_Halo_01.png", false)
@@ -1486,21 +1537,33 @@
           const p = this.progMat01;
           gl.useProgram(p.program);
           gl.activeTexture(gl.TEXTURE0);
-          gl.bindTexture(gl.TEXTURE_2D, this.activeAssets.texHalo01.tex);
+          const atlas = this.activeAssets.texHalo01;
+          const softDot = opts.orbitView && atlas.softDot;
+          gl.bindTexture(gl.TEXTURE_2D, softDot || atlas.tex);
           gl.uniform1i(p.u_tex, 0);
           // TextureSheet (8x8) tile 0 = top-left cell (u: 0..0.125, v: 0.875..1.0)
-          gl.uniform4f(p.u_uvRect, 0.0, 0.875, 0.125, 0.125);
-          gl.uniform4f(p.u_color, mat01GainLin, mat01GainLin, mat01GainLin, 1.0);
+          if (!softDot) gl.uniform4f(p.u_uvRect, 0.0, 0.875, 0.125, 0.125);
+          if (opts.orbitView) {
+            gl.uniform4f(p.u_color, mat01GainLin * 0.82, mat01GainLin * 1.01, mat01GainLin * 1.13, 1.0);
+          } else {
+            gl.uniform4f(p.u_color, mat01GainLin, mat01GainLin, mat01GainLin, 1.0);
+          }
 
-          for (const d of this.particlesState.dots) {
-            const lx = Math.cos(d.angle) * d.radius;
-            const ly = Math.sin(d.angle) * d.radius;
+          const dots = this.particlesState.dots;
+          for (let i = 0; i < dots.length; i++) {
+            const d = dots[i], view = opts.orbitView?.[i];
+            const angle = d.angle + (view?.phase ?? 0);
+            const radius = d.radius * (view?.depth ?? 1);
+            const lx = Math.cos(angle) * radius;
+            const ly = Math.sin(angle) * radius;
             const cv = quatRotateVec3(pCfg.quat, [lx, ly, 0]);
             const sw = this._rootToSpine(cv[0] + pCfg.pos[0], cv[1] + pCfg.pos[1], cv[2] + pCfg.pos[2], rootCtx);
             // Official SizeOverLifetime: smooth breathe between 1.0 and 0.5
             const sCurve = 0.5 + 0.5 * Math.cos(d.phase * Math.PI * 2);
             const szWorld = d.size * (pCfg.billboardScale || 1.0) * (0.55 + 0.45 * sCurve) * 100.0 * boneScale * opts.scaleMul;
-            this._drawBillboard(sw[0], sw[1], szWorld, -d.rotZ, p, mvp);
+            if (softDot) gl.uniform4f(p.u_uvRect, view?.size < 1 ? 0.5 : 0, 0, 0.5, 1);
+            const width = szWorld * (view?.size ?? 1) * (softDot ? 2 : 1);
+            this._drawBillboard(sw[0], sw[1], width, (view?.roll ?? 0) - d.rotZ, p, mvp);
           }
         }
 
@@ -2198,7 +2261,7 @@
           drawStarMesh(mD, ss, x, y, p, 2.22 * s, 1.35 * s, (lobe * 1.35 + ss.pivotY) * s);
           // Low-frequency scatter from the same glow texture. Keep it on the
           // masked lobe, not a screen-space disk attached to a fixed pixel.
-          if (ss.key === 0) gl.uniform4f(p.u_color, 0.31, 0.042, 0.005, headLife);
+          if (ss.key === 0) gl.uniform4f(p.u_color, 0.244 + 0.39 * age * age * age, 0.048 + 0.03 * age * age, 0.005, headLife);
           else gl.uniform4f(p.u_color, 0.078, 0.141, 0.091, headLife);
           drawStarMesh(mD, ss, x, y, p, 2.85 * s, 1.4 * s, (lobe * 1.4 + ss.pivotY) * s);
 
@@ -2212,7 +2275,7 @@
           gl.disableVertexAttribArray(b.a_color);
           gl.vertexAttrib4f(b.a_color, ...ss.flare[ss.key], headLife);
           // A slight increase in angular size as the flare approaches the horizon.
-          const flareScale = s * (1.92 + 0.49 * age * age);
+          const flareScale = s * (1.91 + 0.83 * age * age * age) * (ss.smallMesh ? 1.175 : 1.0);
           drawStarMesh(mB, ss, x, y, b, flareScale, flareScale);
         }
       }
@@ -2649,6 +2712,7 @@
 
         const skeleton = new spine.Skeleton(skelData);
         skeleton.setToSetupPose();
+        app.idleWind = charKey === "CH0294" ? makeIdleWind(skeleton) : null;
 
         const stateData = new spine.AnimationStateData(skelData);
         stateData.defaultMix = 0.25;
@@ -2717,6 +2781,59 @@
       app.cropBias = 0.48;
       app.haloAnchor = null;
       app.camZoom = 1.0;
+    }
+
+    // Register CH0294's independent cloth and hair cycles to the lobby pose.
+    // Only use local transform curves from Idle_01; no events, facial controls,
+    // pose mutations in the shared skeleton data, or additional physics steps.
+    function makeIdleWind(skeleton) {
+      const idle = skeleton.data.findAnimation("Idle_01");
+      if (!idle) return null;
+      const groups = [
+        [/^Neck_Ribbon_01/, -0.52],
+        [/^Neck_Ribbon_02/,  0.18],
+        [/^(bone47|01_R_sidehair_01|bone50)/, -5.01],
+        [/^bone46(?!c2)/, -2.35],
+        [/^(bone14b|bone14c|bone82)/, 0.18]
+      ];
+      const tracks = groups.map(([pattern, offset]) => ({
+        offset, curves: idle.timelines.filter(t => t.boneIndex != null &&
+          pattern.test(skeleton.bones[t.boneIndex].data.name))
+      }));
+      // Local trim in degrees and response to the original wind curve.
+      // Damp the free ends so the two streamers stay separated as they reverse.
+      const trim = [
+        ["Neck_Ribbon_01", -2.82], ["Neck_Ribbon_01b", 7.72, 0.55],
+        ["Neck_Ribbon_01c", -12.8, 0.61, 0.28],
+        ["Neck_Ribbon_02", -1.55], ["Neck_Ribbon_02b", 1.9, 0.75],
+        ["Neck_Ribbon_02c", -4.9, 0.71, 0.05],
+        ["01_R_sidehair_01", 7.68], ["01_R_sidehair_01b", -7.7],
+        ["01_R_sidehair_01c", -9.3, 0.71],
+        ["bone47b", 0.2], ["bone47d", -2.7], ["bone47e", -1.3],
+        ["bone46e2", -2.55], ["bone46e2b", 1.75], ["bone46e2c", 0.65],
+        ["bone46e2d", -2.0, 0.64], ["bone46f", -4.4]
+      ].map(([name, turn, gain = 1, stretch = 1]) => ({
+        bone: skeleton.findBone(name), turn, gain, stretch
+      }));
+      return entry => {
+        if (!entry || entry.animation !== idle) return;
+        const mix = entry.mixingFrom && entry.mixDuration > 0
+          ? Math.min(1, entry.mixTime / entry.mixDuration) : 1;
+        const time = entry.getAnimationTime();
+        for (const { curves, offset } of tracks) {
+          const phase = (time + offset + idle.duration) % idle.duration;
+          for (const curve of curves) {
+            curve.apply(skeleton, -1, phase, null, mix, spine.MixBlend.replace, spine.MixDirection.mixIn);
+          }
+        }
+        for (const { bone, turn, gain, stretch } of trim) {
+          bone.rotation += (turn + (bone.rotation - bone.data.rotation) * (gain - 1)) * mix;
+          if (stretch !== 1) {
+            bone.scaleX += (bone.scaleX - bone.data.scaleX) * (stretch - 1) * mix;
+            bone.scaleY += (bone.scaleY - bone.data.scaleY) * (stretch - 1) * mix;
+          }
+        }
+      };
     }
 
     function playBaseAnimation(animName) {
@@ -3029,6 +3146,7 @@
       // 2. Apply Spine AnimationState, inject bounded interactive offsets, and run Spine 4.2 Physics ONCE
       app.state.update(dt);
       app.state.apply(app.skeleton);
+      app.idleWind?.(app.state.getCurrent(0));
       app.skeleton.updateWorldTransform(spine.Physics.none);
       applyInteractiveBones(rawDt);
       app.skeleton.update(dt);
@@ -3042,6 +3160,7 @@
         enabled: app.haloEnabled,
         brightness: app.haloBrightness,
         scaleMul: app.haloScaleMul,
+        orbitView: app.haloAnchor ? app.cfg.orbitView : null,
         // Lobby registration is independent of both the prefab and user controls.
         offX: app.haloOffX + (app.haloAnchor?.[0] || 0),
         offY: app.haloOffY + (app.haloAnchor?.[1] || 0)
