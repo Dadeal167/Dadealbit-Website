@@ -1,5 +1,6 @@
-import {createMusic} from './music.js?v=ml4';
-import {Viewer} from "./viewer.js?v=ml4";
+import {createVoice} from './voice.js?v=ml5';
+import {createMusic} from './music.js?v=ml5';
+import {Viewer} from "./viewer.js?v=ml5";
 
 const $=id=>document.getElementById(id);
 const icons={
@@ -50,6 +51,7 @@ function toast(text){
  toastTimer=setTimeout(()=>$('toast').hidden=true,1550);
 }
 const music=createMusic({$,icon,get,save,toast});
+const voice=createVoice({$,get,save,speaking:music.speaking});
 const fine=matchMedia('(any-pointer: fine)');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const tabPages={browse:'catalog',music:'musicPanel',settings:'options'};
@@ -140,7 +142,7 @@ function reveal(seq){
  dissolve.onfinish=done;
 }
 function failure(e){
- music.clear();
+ voice.clear();music.clear();
  $('loading').hidden=true;$('error').hidden=false;
  $('reason').textContent=e.message||String(e);
  closeMenu();
@@ -149,7 +151,7 @@ function failure(e){
 function sync(){
  if(!viewer?.main)return;
  const v=viewer;
- music.pauseScene(v.paused);
+ music.pauseScene(v.paused);voice.pauseScene(v.paused);
  icon($('pause'),v.paused?'play':'pause');
  $('pause').title=v.paused?'继续 (空格)':'暂停 (空格)';
  $('pause').setAttribute('aria-label',v.paused?'继续':'暂停');
@@ -203,11 +205,11 @@ async function select(item){
    $('error').hidden=true;
    $('message').textContent='正在载入 '+item.actor+' · '+label(item);
    $('loading').hidden=false;
-   music.leaving(item);
+   voice.clear();music.leaving(item);
    await viewer.load(item);
    if(seq!==generation)return;
    current=item;pending=null;nextLine=0;
-   music.select(item);
+   music.select(item);voice.select(item);
    renderIdentity();
    $('loading').hidden=true;$('controls').hidden=false;
    $('scene').inert=false;
@@ -376,7 +378,7 @@ $('talk').onclick=()=>talk();
 $('talkList').onclick=()=>showLines($('lines').hidden);
 $('retry').onclick=()=>viewer&&pending?select(pending):location.reload();
 $('reset').onclick=()=>{viewer.resetCamera();sync();toast('已恢复默认镜头')};
-$('speed').onchange=e=>viewer.speed=Number(e.target.value);
+$('speed').onchange=e=>{viewer.speed=Number(e.target.value);voice.speed(viewer.speed)};
 $('zoom').oninput=e=>{viewer.zoom=Number(e.target.value)/100;viewer.dirty=true;sync()};
 $('drag').onchange=e=>{viewer.drag=e.target.checked;sync()};
 $('follow').onchange=e=>{viewer.follow=e.target.checked;sync()};
@@ -392,7 +394,7 @@ window.addEventListener('keydown',e=>{
  else if(e.key==='ArrowLeft')step(-1);
  else if(e.key==='ArrowRight')step(1);
  else if(e.code==='KeyF')fullscreen();
- else if(e.code==='KeyT')talk();
+ else if(e.code==='KeyT'&&!e.repeat)talk();
 });
 
 async function init(){
@@ -402,7 +404,14 @@ async function init(){
  library=await r.json();
  music.load(library);
  prepare();
- viewer=new Viewer($('scene'),(type,e)=>type==='error'?failure(e):type==='menu'?openLibrary():sync());
+ viewer=new Viewer($('scene'),(type,e)=>{
+   if(type==='error')failure(e);
+   else if(type==='menu')openLibrary();
+   else if(type==='tap'){if(!dialog.open&&!pending&&!viewer.paused)talk()}
+   else if(type==='voice')voice.action(e);
+   else if(type==='voiceClock')voice.tick(e);
+   else sync();
+ });
  await select(library.find(x=>x.id===get('last'))||library[0]);
 }
 init().catch(failure);

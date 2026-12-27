@@ -155,7 +155,20 @@ input[type=checkbox]:checked::before{transform:translateX(16px)}
 #musicToggle{flex:none;width:42px;min-height:42px}
 #trackTitle{display:block;font-size:16px;overflow-wrap:anywhere}
 #trackState{color:var(--muted);font-size:12px;display:block;margin-top:4px}
-#musicVolume{flex:1}
+#musicVolume,#voiceVolume{flex:1}
+.voiceHeading{display:flex;align-items:center;justify-content:space-between;margin:16px 0 4px}
+.voiceHeading h3{margin:0}
+#voiceStatus{font-size:13px;line-height:1.45;margin:0;padding:0 0 14px;border-bottom:1px solid var(--line)}
+#musicTip{margin:8px 0 0}
+#voiceValue{min-width:40px;text-align:right}
+@media(max-height:740px){
+  #musicPanel h3{margin-top:10px}
+  #musicPanel .voiceHeading h3{margin:0}
+  .voiceHeading{margin:12px 0 0}
+  #musicPanel .row{min-height:37px}
+  #voiceStatus{padding-bottom:10px}
+  .nowPlaying{padding:10px;margin:8px 0}
+}
 #volumeValue{min-width:40px;text-align:right}
 #toast,#error{position:fixed;z-index:3;left:50%;transform:translateX(-50%);box-shadow:0 6px 30px #11183623}
 #toast{bottom:calc(26px + env(safe-area-inset-bottom));pointer-events:none;border-radius:30px;padding:10px 19px;background:#19243aed;color:white;max-width:92%;width:max-content}

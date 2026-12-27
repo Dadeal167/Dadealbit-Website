@@ -252,6 +252,7 @@ export class Viewer{
       this.remaining=mode==='pat'?Infinity:length+.24;
     }
     this.dirty=true;
+    this.notify('voice',mode==='talk'?this.talks[n]:mode==='intro'?this.main.start:null);
     this.notify('state');
   }
   localOffset(bone,p,radius,gain){
@@ -278,6 +279,10 @@ export class Viewer{
       this.patKey?.setToSetupPose();
     }
     state.update(dt);
+    if(main&&(this.mode==='talk'||this.mode==='intro')){
+      const track=state.getCurrent(this.mode==='talk'?1:0);
+      if(track&&track.animation.name!=='<empty>')this.notify('voiceClock',track.trackTime);
+    }
     state.apply(s);
     if(main){
       if(this.mode==='idle')this.mika?.scene?.wind?.(state.getCurrent(0));
@@ -293,7 +298,7 @@ export class Viewer{
     this.dirty=false;
     if(this.mode!=='idle'&&(this.remaining-=dt)<=0){
       if(this.mode==='intro')this.play('idle');
-      else{this.mode='idle';this.notify('state');}
+      else{this.mode='idle';this.notify('voice',null);this.notify('state');}
     }
     this.frame();
     const {gl}=this;
@@ -370,6 +375,7 @@ export class Viewer{
     this.touchStart=null;
   }
   cancelHold(){
+    this.tapStart=null;
     this.cancelLongPress();
     if(this.held==='pat'&&this.mode==='pat')this.play('end');
     this.held=null;
@@ -395,14 +401,15 @@ export class Viewer{
       if(el.hasPointerCapture(e.pointerId)===false)el.setPointerCapture(e.pointerId);
     };
     el.onpointerdown=e=>{
-      if(!e.isPrimary){this.cancelLongPress();return}
+      if(!e.isPrimary){this.tapStart=null;this.cancelLongPress();return}
       if(!this.main||e.button!==0||this.held)return;
+      this.tapStart=this.drag?null:e;
       if(e.pointerType!=='touch'){begin(e);return}
       e.preventDefault();
       this.cancelLongPress();
       el.setPointerCapture(e.pointerId);
       this.touchStart={event:e,timer:setTimeout(()=>{
-        this.touchStart=null;
+        this.touchStart=null;this.tapStart=null;
         this.pointer=null;
         if(!document.hidden&&el.hasPointerCapture(e.pointerId))this.notify('menu');
       },530)};
@@ -412,6 +419,7 @@ export class Viewer{
     });
     el.onpointermove=e=>{
       if(!this.main||!e.isPrimary)return;
+      if(this.tapStart&&Math.hypot(e.clientX-this.tapStart.clientX,e.clientY-this.tapStart.clientY)>10)this.tapStart=null;
       const start=this.touchStart?.event;
       if(start&&e.pointerId===start.pointerId){
         if(Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)<=10)return;
@@ -428,6 +436,13 @@ export class Viewer{
       el.classList.toggle('pat',!this.drag&&this.near(p));
     };
     el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{
+      const tap=this.tapStart;
+      this.tapStart=null;
+      // A short, stationary release only. Captured pans/pats, a held
+      // finger, pointer cancellation and menu gestures never speak.
+      if(tap&&e.type==='pointerup'&&e.pointerId===tap.pointerId&&!this.held&&
+          e.timeStamp-tap.timeStamp<500&&Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<=10)
+        this.notify('tap');
       if(e.pointerId===this.touchStart?.event.pointerId)this.cancelLongPress();
       if(e.pointerId===this.pointerId)this.cancelHold();
       if(e.pointerType!=='mouse')this.pointer=null;

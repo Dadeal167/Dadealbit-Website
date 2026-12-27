@@ -39,10 +39,16 @@ async function matchDirectory(files,names){
 }
 
 // Use a read-only picker where possible; never enumerate unrelated subfolders.
-async function directoryFiles(folder){
+async function directoryFiles(folder,depth=0){
   const files=[];
   for await(const [name,handle] of folder.entries()){
-    if(handle.kind==='directory'&&name.toLowerCase()==='catalog'){
+    // Only descend into the two known exported music folders.
+    if(handle.kind==='directory'&&depth===0&&/^(gamedata|prologue)$/i.test(name)){
+      try{
+        const audio=await handle.getDirectoryHandle('Audio');
+        files.push(...await directoryFiles(await audio.getDirectoryHandle('BGM'),1));
+      }catch{}
+    }else if(handle.kind==='directory'&&name.toLowerCase()==='catalog'){
       try{files.push(await (await handle.getFileHandle('MediaCatalog.bytes')).getFile())}catch{}
     }else if(handle.kind==='file'&&(/\.ogg$/i.test(name)||name.toLowerCase()==='mediacatalog.bytes')){
       files.push(await handle.getFile());
@@ -55,6 +61,7 @@ async function directoryFiles(folder){
 }
 
 export function createMusic({$,icon,get,save,toast}){
+  let duck,voiced=false;
   let ctx,gain,source,config,item,track,active,serial=0,request,enabled=false,paused=false;
   let files=new Map(),busy=false,failure='',titles=new Set(),initial=true;
   const volume=$('musicVolume');
@@ -82,7 +89,7 @@ export function createMusic({$,icon,get,save,toast}){
       !source?'正在载入…':ctx.state!=='running'?'等待浏览器允许播放':'正在播放 · 循环');
     $('musicPicker').hidden=fromServer()&&!files.size;
     $('musicImport').disabled=busy;
-    $('musicImport').textContent=files.size?'更换曲库 · '+files.size+' / '+titles.size+' 首':'选择 MediaPatch 文件夹';
+    $('musicImport').textContent=files.size?'更换曲库 · '+files.size+' / '+titles.size+' 首':'选择本机曲库';
   }
   function stop(){
     serial++;request?.abort();request=null;
@@ -92,7 +99,8 @@ export function createMusic({$,icon,get,save,toast}){
   function wake(){
     if(!ctx){
       ctx=new AudioContext();
-      gain=ctx.createGain();gain.gain.value=0;gain.connect(ctx.destination);
+      gain=ctx.createGain();gain.gain.value=0;
+      duck=ctx.createGain();duck.gain.value=voiced ? .37 : 1;gain.connect(duck);duck.connect(ctx.destination);
       ctx.onstatechange=refresh;
     }
     if(ctx.state!=='running'&&!paused)ctx.resume().catch(()=>{failure='请再次点击播放';refresh()});
@@ -146,7 +154,7 @@ export function createMusic({$,icon,get,save,toast}){
       toast('已匹配 '+files.size+' / '+titles.size+' 首本地音乐');
       if(available()){wake();enabled=true;play()}
       else failure='该目录中没有当前曲目';
-    }catch{failure='未找到可用曲目，请选择 MediaPatch 目录';toast(failure)}
+    }catch{failure='未找到可用曲目，请选择音乐目录或 MediaPatch';toast(failure)}
     finally{busy=false;refresh()}
   }
   async function choose(){
@@ -210,6 +218,10 @@ export function createMusic({$,icon,get,save,toast}){
     gain.gain.cancelScheduledValues(now);
     gain.gain.setTargetAtTime(0,now,.052);
   }
-  return {load,select,toggle,pauseScene,leaving,clear:()=>select(null)};
+  function speaking(value){
+    voiced=value;
+    if(duck)duck.gain.setTargetAtTime(value ? .37 : 1,ctx.currentTime,value ? .055 : .2);
+  }
+  return {load,select,toggle,pauseScene,leaving,speaking,clear:()=>select(null)};
 }
 
