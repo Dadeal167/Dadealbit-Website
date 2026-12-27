@@ -1,4 +1,4 @@
-import {Viewer} from "./viewer.js";
+import {Viewer} from "./viewer.js?v=ml2";
 
 const $=id=>document.getElementById(id);
 const icons={
@@ -84,7 +84,7 @@ function sync(){
 function renderIdentity(){
  const item=current;
  const star=favorites.has(item.id);
- document.title=item.actor+' · '+label(item)+'  |  拾光';
+ document.title='Dadealbit Memorial_lobby · '+item.actor+' · '+label(item);
  $('actor').textContent=item.actor;
  $('school').textContent=item.school||'角色名称待核对';
  $('heart').classList.toggle('saved',star);

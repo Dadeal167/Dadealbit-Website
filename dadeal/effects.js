@@ -240,8 +240,8 @@ export class Lighting{
                 special:null,wind:null,plate:new Float32Array(16),actor:new Float32Array(16)};
     const cfg=CHARACTERS[item.id.replace(/_home$/i,'')];
     if(cfg){
-      try { next.special=await this.special(cfg); }
-      catch(e){next.issue='未花特效文件未就绪，使用通用光效。';console.warn(e.message);}
+      next.special=await this.special(cfg);
+      signal.throwIfAborted();
       if(next.special){
         next.split=main.data.slots.findIndex(s=>s.name===cfg.splitSlotName);
         next.bgSplit=main.data.slots.findIndex(s=>s.name===cfg.bgSplitSlotName);

@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#212640">
-  <title>拾光 · 记忆大厅</title>
-  <link rel="icon" href="./star.svg">
-  <link rel="stylesheet" href="./style.css">
+  <title>Dadealbit Memorial_lobby</title>
+  <link rel="icon" type="image/png" sizes="96x96" href="./icon.png">
+  <link rel="stylesheet" href="./style.css?v=ml2">
   <script src="./spine.js" defer></script>
-  <script src="./app.js" type="module"></script>
+  <script src="./app.js?v=ml2" type="module"></script>
 </head>
 <body>
 <canvas id="scene" aria-label="记忆大厅画面。按住头部并拖动可以摸头，滚轮可缩放。"></canvas>
 <div id="shade"></div>
 <header class="chrome">
   <button id="open" title="角色库 (Alt + W)" aria-haspopup="dialog">
-    <img src="./star.svg" width="28" height="28" alt="">角色库 <i data-icon="down"></i>
+    <img class="brand-icon" src="./logo.webp" width="28" height="28" alt="">角色库 <i data-icon="down"></i>
   </button>
   <div class="glass tools">
     <button id="settings" title="播放与镜头" aria-label="播放与镜头" data-icon="tune"></button>
@@ -26,7 +26,7 @@
 <div id="controls" class="chrome">
   <section class="identity">
     <div id="school"></div>
-    <div class="headline"><h1 id="actor">拾光</h1><button id="heart" title="收藏当前版本" aria-label="收藏当前版本" data-icon="heart"></button></div>
+    <div class="headline"><h1 id="actor">Dadealbit Memorial_lobby</h1><button id="heart" title="收藏当前版本" aria-label="收藏当前版本" data-icon="heart"></button></div>
     <div id="costumes" aria-label="切换服装版本"></div>
   </section>
   <div class="dock glass">
@@ -61,8 +61,8 @@
 </section>
 <dialog id="library" aria-label="角色库">
   <div class="drawerTitle">
-    <img src="./star.svg" width="31" height="31" alt="">
-    <h2>角色库</h2><span id="libraryCount"></span>
+    <img class="brand-icon" src="./logo.webp" width="40" height="40" alt="">
+    <div class="brand"><h2>Dadealbit Memorial_lobby</h2><span>角色库 · <span id="libraryCount"></span></span></div>
     <button id="closeLib" class="x" aria-label="关闭角色库" title="关闭 (Esc)" data-icon="close"></button>
   </div>
   <div class="filters">
@@ -76,7 +76,7 @@
   <div id="results"></div>
   <div class="libraryBottom"><span id="resultCount"></span><button id="resetList">清空筛选</button></div>
 </dialog>
-<div id="loading" role="status"><img src="./star.svg" alt="" width="44" height="44"><span id="message">正在打开记忆大厅…</span></div>
+<div id="loading" role="status"><img class="brand-icon" src="./logo.webp" alt="" width="74" height="74"><strong>Dadealbit Memorial_lobby</strong><span id="message">正在打开记忆大厅…</span></div>
 <div id="toast" role="status" hidden></div>
 <button id="restore" hidden aria-label="显示界面" title="显示界面 (H)" data-icon="eye"></button>
 <section id="error" class="popup" hidden role="alert">

@@ -1,5 +1,5 @@
 // Local Spine 4.2 scene player. Nothing is written back to skeleton data or textures.
-import {OfficialLobbyFX} from './official-fx.js';
+import {OfficialLobbyFX} from './official-fx.js?v=ml2';
 const sp = window.spine;
 const clamp = (x,a,b) => Math.max(a, Math.min(b,x));
 // Some older animations have FX outside the actual painted backplate.
@@ -55,6 +55,12 @@ export class Viewer{
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
     this.ctx=new sp.ManagedWebGLRenderingContext(gl);
     this.shader=sp.Shader.newTwoColoredTextured(this.ctx);
+    // Apply the stock Spine two-colour tint before decoding RGB. The atlas
+    // and alpha remain straight; lighting blends in linear HDR, not sRGB8.
+    const frag=this.shader.fsSource.replace(/gl_FragColor\.rgb\s*=\s*([^;]+);/,
+      'gl_FragColor.rgb = pow(max($1, vec3(0.0)), vec3(2.2));');
+    if(frag===this.shader.fsSource)throw Error('Spine 4.2 着色器版本不符');
+    this.linearShader=new sp.Shader(this.ctx,this.shader.vsSource,frag);
     this.batcher=new sp.PolygonBatcher(this.ctx,true);
     this.renderer=new sp.SkeletonRenderer(this.ctx,true);
     this.renderer.premultipliedAlpha=false;
@@ -112,6 +118,7 @@ export class Viewer{
   clear(){
     this.cancelHold();
     this.pointer=null;
+    if(this.mika?.scene)this.mika.release(this.mika.scene);
     this.fx.releaseScene(this.effects);
     this.effects=null;
     for(const l of this.layers)l.atlas.dispose();
@@ -145,9 +152,21 @@ export class Viewer{
       this.canPat=!!main.data.findAnimation('Pat_01_M');
       this.resetCamera();
       this.play('idle');
-      const effects=await this.fx.prepare(item,main,signal);
-      signal.throwIfAborted();
-      this.effects=effects;
+      if(item.id==='CH0069_home'||item.id==='CH0294_home'){
+        const {Lighting}=await import('./effects.js?v=ml2');
+        signal.throwIfAborted();
+        this.mika??=new Lighting(this.gl);
+        const scene=await this.mika.prepare(item,main,signal);
+        signal.throwIfAborted();
+        if(!scene.special||!scene.bone)throw Error('未花专用光环或场景未就绪：'+item.id);
+        this.mika.attach(scene);
+        const phase=scene.special.cfg.framing?.idlePhase;
+        if(phase)this.main.state.getCurrent(0).trackTime=phase;
+      }else{
+        const effects=await this.fx.prepare(item,main,signal);
+        signal.throwIfAborted();
+        this.effects=effects;
+      }
       this.viewport();
       this.draw(0);
       this.last=performance.now();
@@ -207,7 +226,8 @@ export class Viewer{
         const useStart=mode==='intro'&&start;
         const name=useStart?start:idle;
         if(!name)continue;
-        state.setAnimation(0,name,!useStart);
+        const entry=state.setAnimation(0,name,!useStart);
+        if(!useStart&&role==='main')entry.trackTime=this.mika?.scene?.special.cfg.framing?.idlePhase??0;
         state.apply(skeleton);
         skeleton.updateWorldTransform(sp.Physics.reset);
         if(role==='main'&&mode==='intro')this.remaining=data.findAnimation(start).duration;
@@ -260,6 +280,7 @@ export class Viewer{
     state.update(dt);
     state.apply(s);
     if(main){
+      if(this.mode==='idle')this.mika?.scene?.wind?.(state.getCurrent(0));
       s.updateWorldTransform(sp.Physics.none);
       const focus=this.follow&&this.mode==='idle'&&this.held!=='pan'?this.pointer:null;
       this.offsetBone(this.eyeKey,this.eyeOffset,this.localOffset(this.eye,focus,140,.5),dt);
@@ -276,12 +297,29 @@ export class Viewer{
     }
     this.frame();
     const {gl}=this;
+    if(this.mika?.scene){
+      this.update(this.main,dt);
+      this.mika.render(this,dt,(layer,from,to,matrix)=>{
+        const {shader,batcher}=this;
+        gl.activeTexture(gl.TEXTURE0);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+        gl.disable(gl.CULL_FACE);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
+        shader.bind();
+        shader.setUniformi(sp.Shader.SAMPLER,0);
+        shader.setUniform4x4f(sp.Shader.MVP_MATRIX,matrix);
+        batcher.begin(shader);
+        this.renderer.draw(batcher,layer.skeleton,from,to);
+        batcher.end();shader.unbind();
+      });
+      gl.depthMask(true);
+      return;
+    }
     if(this.effects){
       this.fx.beginScene(this.effects,this.el.width,this.el.height);
-      gl.clearColor(.07,.09,.16,1);
+      gl.clearColor(.003,.005,.018,1);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      this.drawLayers(dt);
-      this.fx.transferScene(this.effects,true);
+      this.drawLayers(dt,this.linearShader);
       this.fx.render(this.effects,this.camera.projectionView.values,this.main.skeleton,dt);
       this.fx.present(this.effects);
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
@@ -297,8 +335,8 @@ export class Viewer{
     gl.clear(gl.COLOR_BUFFER_BIT);
     this.drawLayers(dt);
   }
-  drawLayers(dt){
-    const {gl,shader,batcher}=this;
+  drawLayers(dt,shader=this.shader){
+    const {gl,batcher}=this;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.CULL_FACE);

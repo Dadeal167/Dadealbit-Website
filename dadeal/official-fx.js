@@ -1,7 +1,7 @@
 // Data-driven player for the 282 non-Mika official memorial-lobby FX packs.
 // The pack is read-only: particle systems, render materials, flipbooks, 3D FX
 // meshes, bone-followers and URP volumes all come from BA_大厅官方特效/lobbies.
-import {HDRPost, compileVolumes} from './official-post.js';
+import {HDRPost, compileVolumes} from './official-post.js?v=ml2';
 
 // Works both as a local root player and under a GitHub Pages subpath (/dadeal/).
 const FX_MODULE_DIR = new URL('./', import.meta.url);
@@ -219,19 +219,12 @@ function sampleShape(raw, rng) {
     d = [0, 0, 1];
   }
   if (s.rot && (s.rot[0] || s.rot[1] || s.rot[2])) {
-    const q = eulerQuat(s.rot[0], s.rot[1], s.rot[2]);
+    // Shape.rotation is serialized in degrees, unlike StartRotation.
+    const q = eulerQuat(...s.rot.map(x=>x*Math.PI/180));
     p = qrot(q, p); d = qrot(q, d);
   }
   if (s.pos) p = [p[0] + s.pos[0], p[1] + s.pos[1], p[2] + s.pos[2]];
   return {p, d};
-}
-
-// Textures like "FX_Firework_01.json" carry 3D FX geometry in Unity units.
-function shapeExtent(s) {
-  if (!s.enabled) return 1;
-  const sx = Math.abs(s.scale[0] || 0), sy = Math.abs(s.scale[1] || 0);
-  if (s.type === 5 || s.type === 15 || s.type === 16 || s.type === 18) return Math.max(sx, sy, 0.01);
-  return Math.max(0.01, Math.max(sx, sy) * Math.max(Math.abs(s.radius || 0), 0.01));
 }
 
 // ---------------------------------------------------------------------------
@@ -241,7 +234,7 @@ function shapeExtent(s) {
 // parameters and DXBC notes (mask, distortion, step and matcap families).
 const SHADER_MODES = new Map([
   ['DSFX/FX_SHADER_Additive_0', 'additive'],
-  ['DSFX/FX_SHADER_AlwaysView_Add', 'additive'],
+  ['DSFX/FX_SHADER_AlwaysView_Add', 'mobileadd'],
   ['FX/FX_SHADER_Lobby_Order', 'lobbyorder'],
   ['Sprites/Default', 'spritedefault'],
   ['Mobile/Particles/Additive', 'mobileadd'],
@@ -266,7 +259,7 @@ const SLOTS = {
   waka: ['_MainTex'], smoke: ['_MainTexRGBA'], roz: ['_Texture'], mask: ['_Tex_Main', '_Tex_Mask'],
   distort: ['_Tex_Main', '_Tex_Mask', '_Tex_Distort'], doubledistort: ['_Tex_Main', '_Tex_Mask', '_Tex_DistortRG'],
   step: ['_Tex_Main', '_Tex_Mask'], stepdistort: ['_Tex_Main', '_Tex_Mask', '_Tex_Distort'],
-  matcap: ['_Main_Tex', '_Matcap_Tex'], spritedefault: [], mobileadd: []
+  matcap: ['_Main_Tex', '_Matcap_Tex'], spritedefault: [], mobileadd: ['_MainTex']
 };
 const BLEND = {
   additive: ['ONE', 'ONE'], lobbyorder: ['ONE', 'ONE'], spritedefault: ['ONE', 'ONE_MINUS_SRC_ALPHA'],
@@ -543,6 +536,7 @@ export class OfficialLobbyFX {
       return tex;
     })();
     this.textures.set(key, promise);
+    promise.catch(()=>this.textures.delete(key));
     return promise;
   }
 
@@ -568,6 +562,7 @@ export class OfficialLobbyFX {
       return out;
     })();
     this.meshes.set(file, promise);
+    promise.catch(()=>this.meshes.delete(file));
     return promise;
   }
 
@@ -582,7 +577,15 @@ export class OfficialLobbyFX {
       return v ? {key: v.file + '|' + (v.wrap?.[0] || 0) + '|' + (v.wrap?.[1] || 0),
         file: v.file, wrap: v.wrap || [0, 0], cs: v.cs ? 1 : 0, st} : null;
     });
-    return {mode, info: infos, mat};
+    // Only these passes use named Blend properties. Fixed DSFX passes
+    // often serialize unused One/Zero defaults which must not override them.
+    let blend=BLEND[mode]||BLEND.alpha;
+    if(mat.shader.endsWith('_Distort_1a')||mat.shader==='FX/General Unlit VertexColor'){
+      const factors={0:'ZERO',1:'ONE',5:'SRC_ALPHA',10:'ONE_MINUS_SRC_ALPHA'};
+      const src=factors[mat.floats?._SrcBlend],dst=factors[mat.floats?._DstBlend];
+      if(src && dst)blend=[src,dst];
+    }
+    return {mode, info: infos, mat, blend};
   }
 
   _neededTextures(scene) {
@@ -595,8 +598,14 @@ export class OfficialLobbyFX {
   }
 
   async prepare(item, main, signal) {
-    if (!item?.effect) return null;
-    const r = await fetch(encodeURI(item.effect), {signal});
+    if(!item)return null;
+    // Airi0 differs only in export bounds/hash and FX_Light_01 blend mode.
+    // It has no prefab of its own. Use the matching Airi rig, never a list index.
+    const sourceId=item.id==='Airi0_home'?'Airi_home':item.id;
+    const path='official/lobby/'+sourceId+'.json';
+    if(item.effect && item.effect.replace(/^\.?\//,'')!==path)
+      throw Error('大厅特效索引不匹配：'+item.id);
+    const r = await fetch(new URL(path,FX_MODULE_DIR), {signal});
     if (!r.ok) throw Error('官方特效定义未能载入：' + item.id + ' (' + r.status + ')');
     let data;
     try {
@@ -607,8 +616,9 @@ export class OfficialLobbyFX {
       throw Error('官方特效 JSON 无法解析：' + item.id + ' — ' + e.message);
     }
     signal.throwIfAborted();
+    if(data.id!==sourceId)throw Error('特效文件与当前大厅不匹配：'+item.id+' / '+data.id);
     const scene = {
-      id: item.id, data, main, emitters: [], staticMeshes: [], profile: compileVolumes(data),
+      id: item.id, sourceId, data, main, emitters: [], staticMeshes: [], profile: compileVolumes(data),
       time: 0, gl: this.gl, errors: []
     };
     // The official volumes do not serialize the camera's global bloom override.
@@ -634,7 +644,12 @@ export class OfficialLobbyFX {
     }).catch(err => { signal.throwIfAborted(); scene.errors.push('网格 ' + file + '：' + err.message); }));
     await Promise.all([...texJobs, ...meshJobs]);
     signal.throwIfAborted();
-    this._buildSceneDraw(scene);
+    if(scene.errors.length)throw Error(item.id+' 特效加载失败：'+[...new Set(scene.errors)].join('；'));
+    for(const node of [...scene.emitters,...scene.staticMeshes]){
+      if(node.boneName&&!main.skeleton.findBone(node.boneName))
+        throw Error(item.id+' 缺少特效挂点：'+node.boneName);
+    }
+    scene.drawOrder=this._drawOrder(scene);
     this._prewarm(scene);
     return scene;
   }
@@ -651,25 +666,20 @@ export class OfficialLobbyFX {
       if (!ps.emission?.enabled && !(ps.emission?.bursts?.length)) continue;
       const mode = SHADER_MODES.get(r.materials[0].shader) || (r.renderMode === 4 ? 'alpha' : 'additive');
       const chain = composeChain(p.transforms);
-      // Billboard sizes are authored in Unity units (100 Spine px). Mesh
-      // particle renderers instead use the FBX/mesh vertex units directly, so
-      // their size is already at prefab scale and must not get the extra x100.
-      const unitScale = r.renderMode === 4 ? 1 : 100;
-      const simScaleBase = unitScale * Math.max(Math.abs(chain.sc[0] || 0), Math.abs(chain.sc[1] || 0), 0.0001);
+      // BoneFollower transforms are in Unity units. Root UI transforms are
+      // already in pixels relative to the centre of the 1920-high backplate.
+      // In Local mode size/speed use only the leaf scale, not its 0.01 parent.
       const shape = normalizeShape(ps.shape);
-      const sizeAvg = Math.abs(specMean(ps.size));
-      const extent = shapeExtent(shape);
-      // Some prefabs use 0.01 roots, others put FX quads in a x100 group. Keep
-      // physics faithful but normalize absurd whole-screen outliers, which come
-      // from mixed unit conventions in the original prefabs.
-      let simScale = simScaleBase;
-      if (sizeAvg > 1e-5) simScale = Math.min(simScale, 1500 / sizeAvg);
-      if (extent > 1e-5) simScale = Math.min(simScale, 4000 / extent);
-      if (!Number.isFinite(simScale) || simScale <= 0) simScale = simScaleBase;
-      const mats = r.materials.map(m => this._resolveMaterial(m, SHADER_MODES.get(m.shader) || mode));
+      const leaf=p.transforms?.at(-1)?.scale??[1,1,1];
+      const unitScale=p.boneFollower || ps.scalingMode===1 ? 100 : 1;
+      const scale=ps.scalingMode===1 ? leaf : ps.scalingMode===2 ? [1,1,1] : chain.sc;
+      const simScaleBase=unitScale*Math.max(1e-5,Math.abs(scale[0]),Math.abs(scale[1]));
+      const simScale=simScaleBase;
+      // Unity's second material is for Trails, not a second billboard pass.
+      const mats=[this._resolveMaterial(r.materials[0],mode)];
       const dur = Math.max(0.01, Number(ps.dur) || 1);
       const events = [];
-      let running = 0;
+
       for (const b of ps.emission?.bursts || []) {
         const t0 = Math.max(0, Number(b.time) || 0);
         const itv = Math.max(0.001, Number(b.interval) || 0.01);
@@ -681,7 +691,7 @@ export class OfficialLobbyFX {
         } else {
           for (let c = 0; c < cycles; c++, k++) { const t = t0 + c * itv; if (t < dur - 1e-6) events.push({t, ...count}); }
         }
-        running++;
+
       }
       events.sort((a, b) => a.t - b.t);
       const seed = hashString(scene.id + '|' + emitterIndex + '|' + p.name);
@@ -690,15 +700,15 @@ export class OfficialLobbyFX {
         renderer: r, mats, renderMode: r.renderMode || 0, order: Number(r.order) || 0,
         boneName: p.boneFollower?.boneName || null, bone: null,
         meshFile: r.renderMode === 4 ? r.mesh : null, mesh: null,
-        dur, events, loop: ps.loop !== false ? true : true, // preview replays one-shots
+        dur, events, loop: ps.loop!==false, scale, unitScale,
+        pivot:r.pivot||[0,0,0], delay:Math.max(0,evalSpec(ps.delay,0.5)),
+        follow:p.boneFollower,
         rawLoop: !!ps.loop, prewarm: !!ps.prewarm && ps.loop !== false,
         rate: ps.emission?.enabled ? Math.max(0, specMean(ps.emission.rate)) : 0,
         rng: makeRng(seed), emitCarry: 0, clock: 0,
         particles: [], drawIndex: emitterIndex, time: 0
       };
-      // The loop flag above intentionally previews non-looping bursts forever.
-      // They still complete their authored duration and lifetimes each cycle.
-      if (r.mesh && !em.meshFile) em.meshFile = null;
+      if(ps.emission?.rate?.mode===3)em.rate=Math.max(0,evalSpec(ps.emission.rate,em.rng()));
       scene.emitters.push(em);
     }
     // Non-particle FX meshes: full-screen/object quads and the occasional
@@ -731,16 +741,12 @@ export class OfficialLobbyFX {
     scene.staticMeshes.sort((a, b) => a.order - b.order || a.drawIndex - b.drawIndex);
   }
 
-  _buildSceneDraw(scene) {
-    // Nothing extra is baked for particles; simulation is advanced in render().
-    // Static mesh quads are generated on demand from the source chain.
-  }
 
   _prewarm(scene) {
     for (const em of scene.emitters) {
       // Prime timed bursts at t=0 for every emitter, then advance prewarmed
       // looping systems by one authored cycle.
-      this._primeEmitter(scene, em);
+      if(!em.delay)this._primeEmitter(scene, em);
       if (!em.prewarm) continue;
       const steps = Math.min(1200, Math.max(1, Math.ceil(em.dur * 24)));
       const dt = em.dur / steps;
@@ -755,19 +761,19 @@ export class OfficialLobbyFX {
   _spawn(em, scene) {
     if (em.particles.length >= (em.ps.maxP || 1000)) return;
     const ps = em.ps, rng = em.rng;
+    const phase=em.clock%em.dur/em.dur;
     const rLife = rng(), rSpeed = rng(), rSize = rng(), rRot = rng(), rCol = rng();
-    const life = Math.max(0.025, evalSpec(ps.life, rLife, 0));
-    const size = evalSpec(ps.size, rSize, 0);
+    const life = Math.max(0.025, evalSpec(ps.life, rLife, phase));
+    const size = evalSpec(ps.size, rSize, phase);
     const sizeY = ps.size3D ? evalSpec(ps.sizeY || ps.size, rng(), 0) : size;
     const sizeZ = ps.size3D ? evalSpec(ps.sizeZ || ps.size, rng(), 0) : size;
-    const speed = evalSpec(ps.speed, rSpeed, 0);
+    const speed = evalSpec(ps.speed, rSpeed, phase);
     const shapeSample = sampleShape(em.shape, rng);
     const rvRot = rng(), rvVel = rng(), rvSize = rng(), rvColor = rng(), rvUV = rng(), rvCd = rng();
-    const cdSpec = ps.customData;
     const p = {
       age: 0, life, pos: shapeSample.p.slice(),
       vel: [shapeSample.d[0] * speed, shapeSample.d[1] * speed, shapeSample.d[2] * speed],
-      size, sizeY, sizeZ, rotZ: evalSpec(ps.rot, rRot, 0),
+      size, sizeY, sizeZ, rotZ: evalSpec(ps.rot, rRot, phase),
       rotX: ps.rotX ? evalSpec(ps.rotX, rng(), 0) : 0, rotY: ps.rotY ? evalSpec(ps.rotY, rng(), 0) : 0,
       startColor: startColorAt(ps.startColor, rCol), colorRand: rvColor,
       sizeRand: rvSize, rotRand: rvRot, velRand: rvVel, uvRand: rvUV, cdRand: rvCd,
@@ -788,15 +794,20 @@ export class OfficialLobbyFX {
   }
 
   _stepEmitter(em, dt, scene) {
-    const ps = em.ps, shape = em.shape;
-    const oldClock = em.clock;
-    const sign = ps.loop === false ? 1 : 1; // same timeline; one-shots replay for preview
+    const ps = em.ps;
+    if(em.delay>0){
+      const wait=Math.min(em.delay,dt);
+      em.delay-=wait;dt-=wait;
+      if(em.delay>0)return;
+      this._primeEmitter(scene,em);
+      if(dt<=0)return;
+    }
+    const oldClock=em.clock;
     // Advance and age live particles.
     const grav = evalSpec(ps.gravity, 0.5, 0) * -9.81;
     const vel = ps.vel;
     for (let i = em.particles.length - 1; i >= 0; i--) {
       const p = em.particles[i];
-      const prevT = Math.min(1, p.age / p.life);
       p.age += dt;
       if (p.age >= p.life) { em.particles[i] = em.particles[em.particles.length - 1]; em.particles.pop(); continue; }
       const t = Math.min(1, p.age / p.life);
@@ -826,13 +837,17 @@ export class OfficialLobbyFX {
       }
       // Pivot support (particle renderer offset applied at draw time).
     }
-    // Emission clock: preview cycles even for authored one-shots.
+    // A one-shot stops emitting at duration, but already-live particles finish.
+    if(!em.loop){
+      dt=Math.min(dt,Math.max(0,em.dur-oldClock));
+      if(dt<=0)return;
+    }
     const dur = em.dur;
     const nextClock = oldClock + dt;
     em.clock = nextClock;
     // Burst events in (oldClock, nextClock], including wrapped cycles.
     const c0 = Math.floor(oldClock / dur + 1e-9), c1 = Math.floor(nextClock / dur + 1e-9);
-    for (let c = c0; c <= c1; c++) {
+    for (let c = c0; c <= c1 && (em.loop || c===0); c++) {
       for (const ev of em.events) {
         const gt = c * dur + ev.t;
         if (gt > oldClock + 1e-7 && gt <= nextClock + 1e-7) {
@@ -854,27 +869,25 @@ export class OfficialLobbyFX {
     for (const em of scene.emitters) this._stepEmitter(em, dt, scene);
   }
 
-  _emitterOrigin(em, skeleton, out) {
-    const c = em.chain;
-    const bone = em.boneName ? skeleton.findBone(em.boneName) : null;
-    em.bone = bone;
-    const q = c.q, sc = c.sc, s = em.simScale;
-    if (bone) {
-      const x = c.pos[0] * 100, y = c.pos[1] * 100;
-      out.ox = bone.worldX + bone.a * x + bone.b * y;
-      out.oy = bone.worldY + bone.c * x + bone.d * y;
-      out.bone = bone; out.uniform = s;
-    } else {
-      out.ox = c.pos[0]; out.oy = c.pos[1]; out.bone = null; out.uniform = s;
-    }
-    out.q = q;
+  _emitterOrigin(em,skeleton) {
+    const bone=em.boneName?skeleton.findBone(em.boneName):null;
+    const [x,y]=em.chain.pos;
+    if(!bone)return {ox:x,oy:y+960,bone:null};
+    // BoneFollower.followScale=false: preserve the animated direction, not
+    // the squash/stretch of the character (nor the shear of its parent).
+    const norm=Math.hypot(bone.a,bone.c)||1;
+    const a=bone.a/norm,c=bone.c/norm;
+    const basis=em.follow?.followScale?bone:em.follow?.followRot===false?
+      {a:1,b:0,c:0,d:1}:{a,b:-c,c,d:a};
+    return {ox:bone.worldX+100*(basis.a*x+basis.b*y),
+      oy:bone.worldY+100*(basis.c*x+basis.d*y),bone:basis};
   }
 
-  _projectVec(em, src, bone, out) {
-    // q transforms local particle coordinates into the emitter's unit space.
-    const v = qrot(em.chain.q, src);
-    if (bone) { out[0] = (bone.a * v[0] + bone.b * v[1]) * em.simScale; out[1] = (bone.c * v[0] + bone.d * v[1]) * em.simScale; }
-    else { out[0] = v[0] * em.simScale; out[1] = v[1] * em.simScale; }
+  _projectVec(em,src,bone,out) {
+    const s=em.scale;
+    const v=qrot(em.chain.q,[src[0]*s[0],src[1]*s[1],src[2]*s[2]]);
+    out[0]=(bone?bone.a*v[0]+bone.b*v[1]:v[0])*em.unitScale;
+    out[1]=(bone?bone.c*v[0]+bone.d*v[1]:v[1])*em.unitScale;
     return out;
   }
 
@@ -921,12 +934,7 @@ export class OfficialLobbyFX {
   _drawEmitter(scene, em, skeleton, mvp, time) {
     if (em.renderMode === 4 && em.mesh) return this._drawMeshEmitter(scene, em, skeleton, mvp, time);
     if (em.renderMode === 4 && !em.mesh) return; // declared mesh missing
-    for (const mat of em.mats) if (!mat.info[0] || !mat.info[0].tex) { /* white fallback handles it */ }
-    const pos = [0, 0];
-    const bone = em.boneName ? skeleton.findBone(em.boneName) : null;
-    let ox, oy;
-    if (bone) { const x = em.chain.pos[0] * 100, y = em.chain.pos[1] * 100; ox = bone.worldX + bone.a * x + bone.b * y; oy = bone.worldY + bone.c * x + bone.d * y; }
-    else { ox = em.chain.pos[0]; oy = em.chain.pos[1]; }
+    const {ox,oy,bone}=this._emitterOrigin(em,skeleton);
     const tmp = [0, 0], tmpV = [0, 0];
     for (const mat of em.mats) {
       const n = em.particles.length;
@@ -938,7 +946,8 @@ export class OfficialLobbyFX {
       for (const p of em.particles) {
         const t = Math.min(1, p.age / p.life);
         const size = p.size * evalSpec(em.ps.sizeOverLife?.x || {mode: 0, v: 1}, p.sizeRand, t);
-        const sizeY = em.ps.size3D && em.ps.sizeOverLife?.y ? p.sizeY * evalSpec(em.ps.sizeOverLife.y, p.sizeRand, t) : size;
+        const sol=em.ps.sizeOverLife;
+        const sizeY=p.sizeY*(sol ? evalSpec(sol.sep&&sol.y?sol.y:sol.x,p.sizeRand,t) : 1);
         const sx = size * em.simScale, sy = sizeY * em.simScale;
         if (!Number.isFinite(sx + sy)) continue;
         this._projectVec(em, p.pos, bone, tmp);
@@ -950,8 +959,8 @@ export class OfficialLobbyFX {
           this._projectVec(em, vv, bone, tmpV);
           if (Math.hypot(tmpV[0], tmpV[1]) > 1e-4) ang = Math.atan2(tmpV[1], tmpV[0]);
           const len = em.renderer.lenScale === undefined ? 2 : em.renderer.lenScale;
-          w = Math.abs(sx * len); h = Math.abs(sy);
-          if (ang !== p.rotZ) ang -= Math.PI / 2;
+          w = Math.abs(sx * len) + Math.abs(em.renderer.velScale||0)*Math.hypot(tmpV[0],tmpV[1]);
+          h = Math.abs(sy);
         }
         const c = this._particleColor(em, p, t);
         const cd = this._particleCustom(em, p, t);
@@ -961,7 +970,7 @@ export class OfficialLobbyFX {
         const ca = Math.cos(ang), sa = Math.sin(ang);
         for (let k = 0; k < 6; k++) {
           const u = corners[k * 2], v = corners[k * 2 + 1];
-          const lx = u * w, ly = v * h;
+          const lx = (u+em.pivot[0])*w, ly = (v+em.pivot[1])*h;
           arr[vp++] = cx + lx * ca - ly * sa; arr[vp++] = cy + lx * sa + ly * ca;
           arr[vp++] = uvr.u0 + (u + 0.5) * uvr.du; arr[vp++] = uvr.v0 + (v + 0.5) * uvr.dv;
           arr[vp++] = c[0]; arr[vp++] = c[1]; arr[vp++] = c[2]; arr[vp++] = c[3];
@@ -978,17 +987,14 @@ export class OfficialLobbyFX {
   }
 
   _drawMeshEmitter(scene, em, skeleton, mvp, time) {
-    const mesh = em.mesh, ps = em.ps, bone = em.boneName ? skeleton.findBone(em.boneName) : null;
-    let ox, oy;
-    if (bone) { const x = em.chain.pos[0] * 100, y = em.chain.pos[1] * 100; ox = bone.worldX + bone.a * x + bone.b * y; oy = bone.worldY + bone.c * x + bone.d * y; }
-    else { ox = em.chain.pos[0]; oy = em.chain.pos[1]; }
+    const mesh=em.mesh,ps=em.ps;
+    const {ox,oy,bone}=this._emitterOrigin(em,skeleton);
     // Get (or build) enough vertex storage for every particle x mesh vertex.
     const maxVerts = Math.max(1, em.particles.length * mesh.vCount);
     const need = maxVerts * 16;
     if (this.vertices.length < need) this.vertices = new Float32Array(Math.ceil(need * 1.25));
     const arr = this.vertices;
     const tmp = [0, 0];
-    const col = [0, 0, 0, 1];
     for (const mat of em.mats) {
       let vp = 0, vcount = 0;
       for (const p of em.particles) {
@@ -996,7 +1002,10 @@ export class OfficialLobbyFX {
         const sizeMul = evalSpec(ps.sizeOverLife?.x || {mode: 0, v: 1}, p.sizeRand, t);
         // Mesh vertices stay in particle-local units here; _projectVec applies
         // the shared emitter unit scale once, together with the particle offset.
-        const sx = p.size * sizeMul, sy = (p.sizeY ?? p.size) * sizeMul, sz = (p.sizeZ ?? p.size) * sizeMul;
+        const sol=ps.sizeOverLife;
+        const sx=p.size*sizeMul;
+        const sy=p.sizeY*(sol?.sep&&sol.y?evalSpec(sol.y,p.sizeRand,t):sizeMul);
+        const sz=p.sizeZ*(sol?.sep&&sol.z?evalSpec(sol.z,p.sizeRand,t):sizeMul);
         if (!(Math.abs(sx) + Math.abs(sy) > 1e-5)) continue;
         const qp = (p.rotX || p.rotY) ? eulerQuat(p.rotX || 0, p.rotY || 0, p.rotZ || 0) : [0, 0, Math.sin(p.rotZ / 2), Math.cos(p.rotZ / 2)];
         const c = this._particleColor(em, p, t);
@@ -1005,7 +1014,7 @@ export class OfficialLobbyFX {
         const d0 = cd ? cd[4] : 0, d1 = cd ? cd[5] : 0, d2 = cd ? cd[6] : 0, d3 = cd ? cd[7] : 0;
         const uvr = this._uvRect(em, p, t, {u0: 0, v0: 0, du: 1, dv: 1});
         for (let i = 0; i < mesh.vCount; i++) {
-          const pv = qrot(qp, [mesh.pos[i * 3] * sx, mesh.pos[i * 3 + 1] * sy, mesh.pos[i * 3 + 2] * sz]);
+          const pv = qrot(qp, [(mesh.pos[i * 3]+em.pivot[0]) * sx, (mesh.pos[i * 3 + 1]+em.pivot[1]) * sy, (mesh.pos[i * 3 + 2]+em.pivot[2]) * sz]);
           const rv = [pv[0] + p.pos[0], pv[1] + p.pos[1], pv[2] + p.pos[2]];
           this._projectVec(em, rv, bone, tmp);
           arr[vp++] = ox + tmp[0]; arr[vp++] = oy + tmp[1];
@@ -1039,8 +1048,7 @@ export class OfficialLobbyFX {
     const gl = this.gl, prog = this._getProgram(mat.mode), u = prog.u;
     gl.useProgram(prog.program);
     gl.enable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(false);
-    const b = BLEND[mat.mode] || BLEND.alpha;
-    gl.blendFunc(gl[b[0]], gl[b[1]]);
+    gl.blendFunc(gl[mat.blend[0]], gl[mat.blend[1]]);
     gl.uniformMatrix4fv(u.u_mvp, false, mvp);
     gl.uniform1f(u.u_time, time);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mat.info[0]?.tex || this.white);
@@ -1092,7 +1100,7 @@ export class OfficialLobbyFX {
     const q = chain.q;
     let ox, oy;
     if (bone) { const x = chain.pos[0] * 100, y = chain.pos[1] * 100; ox = bone.worldX + bone.a * x + bone.b * y; oy = bone.worldY + bone.c * x + bone.d * y; }
-    else { ox = chain.pos[0]; oy = chain.pos[1]; }
+    else { ox = chain.pos[0]; oy = chain.pos[1]+960; }
     const xf = (lx, ly, lz = 0) => {
       const v = qrot(q, [lx * scaleMul, ly * scaleMul, lz * scaleMul]);
       if (bone) return [ox + bone.a * v[0] + bone.b * v[1], oy + bone.c * v[0] + bone.d * v[1]];
@@ -1139,7 +1147,6 @@ export class OfficialLobbyFX {
   }
 
   beginScene(scene, w, h) { this.post.beginScene(w, h); }
-  transferScene(scene, toLinear) { this.post.transferScene(toLinear); }
   render(scene, mvp, skeleton, dt) {
     const gl = this.gl;
     this.scene = scene;
@@ -1147,7 +1154,7 @@ export class OfficialLobbyFX {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.post.linearRT.fbo);
     gl.viewport(0, 0, this.post.linearRT.w, this.post.linearRT.h);
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
-    for (const node of this._drawOrder(scene)) {
+    for (const node of scene.drawOrder) {
       if (node.kind === 'particle') this._drawEmitter(scene, node, skeleton, mvp, scene.time);
       else this._drawStatic(scene, node, skeleton, mvp, scene.time);
     }

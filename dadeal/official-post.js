@@ -1,5 +1,5 @@
 // URP-style HDR post processing for the official memorial-lobby FX profiles.
-// Pipeline: display-space Spine -> linear RGBA16F -> FX -> 5-mip Bloom ->
+// Pipeline: straight-alpha Spine -> linear RGBA16F -> FX -> 5-mip Bloom ->
 // Panini / chromatic aberration -> volume color grading -> gamma output.
 const VERT = `
 attribute vec2 a_pos;
@@ -16,13 +16,6 @@ precision mediump sampler2D;
 #endif
 varying vec2 v_uv;
 `;
-const TRANSFER = `${PRECISION}
-uniform sampler2D u_tex;
-uniform float u_exponent;
-void main(){
-  vec4 c = texture2D(u_tex, v_uv);
-  gl_FragColor = vec4(pow(max(c.rgb, 0.0), vec3(u_exponent)), c.a);
-}`;
 const BLOOM_DOWN = `${PRECISION}
 uniform sampler2D u_tex;
 uniform vec2 u_texel;
@@ -146,6 +139,10 @@ void main(){
     lin = hsv2rgb(hsv);
   }
 
+  // Preserve separation in bright additive cards instead of clipping channels.
+  float peak=max(lin.r,max(lin.g,lin.b));
+  float excess=max(peak-0.82,0.0);
+  if (peak>0.82) lin *= (0.82 + 0.18*excess/(excess+0.18))/peak;
   gl_FragColor = vec4(pow(clamp(lin, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`;
 
@@ -228,7 +225,6 @@ export class HDRPost {
     this.useFloat = this.isWebGL2
       ? !!gl.getExtension('EXT_color_buffer_float')
       : !!(half && gl.getExtension('OES_texture_half_float_linear') && gl.getExtension('EXT_color_buffer_half_float'));
-    this.progTransfer = this._compile(VERT, TRANSFER);
     this.progDown = this._compile(VERT, BLOOM_DOWN);
     this.progUp = this._compile(VERT, BLOOM_UP);
     this.progComposite = this._compile(VERT, COMPOSITE);
@@ -237,7 +233,7 @@ export class HDRPost {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     this.w = this.h = 0;
-    this.sceneRT = this.linearRT = null;
+    this.linearRT = null;
     this.down = [];
     this.up = [];
   }
@@ -290,11 +286,10 @@ export class HDRPost {
   }
   _deleteRT(rt) { if (rt) { this.gl.deleteFramebuffer(rt.fbo); this.gl.deleteTexture(rt.tex); } }
   ensureSize(w, h) {
-    if (this.w === w && this.h === h && this.sceneRT) return;
-    for (const rt of [this.sceneRT, this.linearRT, ...this.down, ...this.up]) this._deleteRT(rt);
+    if (this.w === w && this.h === h && this.linearRT) return;
+    for (const rt of [this.linearRT, ...this.down, ...this.up]) this._deleteRT(rt);
     this.down = []; this.up = [];
     this.w = w; this.h = h;
-    this.sceneRT = this._createRT(w, h);
     this.linearRT = this._createRT(w, h);
     const levels = 5;
     for (let i = 1; i <= levels; i++) {
@@ -306,7 +301,7 @@ export class HDRPost {
   beginScene(w, h) {
     this.ensureSize(w, h);
     const gl = this.gl;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneRT.fbo);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.linearRT.fbo);
     gl.viewport(0, 0, w, h);
   }
   _drawQuad(prog) {
@@ -326,15 +321,6 @@ export class HDRPost {
     gl.bindTexture(gl.TEXTURE_2D, src.tex);
     gl.uniform1i(prog.u_tex, 0);
     if (prog.u_texel) gl.uniform2f(prog.u_texel, 1 / src.w, 1 / src.h);
-  }
-  transferScene(toLinear) {
-    const gl = this.gl;
-    gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST);
-    this._pass(this.progTransfer, toLinear ? this.sceneRT : this.linearRT, toLinear ? this.linearRT : this.sceneRT);
-    gl.uniform1f(this.progTransfer.u_exponent, toLinear ? 2.2 : 1 / 2.2);
-    this._drawQuad(this.progTransfer);
-    gl.bindTexture(gl.TEXTURE_2D, null);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
   }
   _bloom() {
     const gl = this.gl;
