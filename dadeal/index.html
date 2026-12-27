@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#212640">
+  <title>拾光 · 记忆大厅</title>
+  <link rel="icon" href="./star.svg">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./spine.js" defer></script>
+  <script src="./app.js" type="module"></script>
+</head>
+<body>
+<canvas id="scene" aria-label="记忆大厅画面。按住头部并拖动可以摸头，滚轮可缩放。"></canvas>
+<div id="shade"></div>
+<header class="chrome">
+  <button id="open" title="角色库 (Alt + W)" aria-haspopup="dialog">
+    <img src="./star.svg" width="28" height="28" alt="">角色库 <i data-icon="down"></i>
+  </button>
+  <div class="glass tools">
+    <button id="settings" title="播放与镜头" aria-label="播放与镜头" data-icon="tune"></button>
+    <button id="hide" title="隐藏界面 (H)" aria-label="隐藏界面" data-icon="eye"></button>
+    <button id="fullscreen" title="全屏 (F)" aria-label="全屏" data-icon="expand"></button>
+  </div>
+</header>
+<div id="controls" class="chrome">
+  <section class="identity">
+    <div id="school"></div>
+    <div class="headline"><h1 id="actor">拾光</h1><button id="heart" title="收藏当前版本" aria-label="收藏当前版本" data-icon="heart"></button></div>
+    <div id="costumes" aria-label="切换服装版本"></div>
+  </section>
+  <div class="dock glass">
+    <div class="transport">
+      <button id="prev" title="上一组 (←)" aria-label="上一组" data-icon="prev"></button>
+      <button id="pause" title="暂停 (空格)" aria-label="暂停" data-icon="pause"></button>
+      <button id="next" title="下一组 (→)" aria-label="下一组" data-icon="next"></button>
+    </div>
+    <span class="divider"></span>
+    <button class="action" id="intro" title="播放入场动画"><i data-icon="replay"></i><span>入场</span></button>
+    <button class="action" id="pat" title="开始或结束摸头"><i data-icon="hand"></i><span>摸头</span></button>
+    <div class="speech" id="speech">
+      <button id="talk" title="播放下一段对话动作 (T)"><i data-icon="chat"></i><span>对话</span></button>
+      <button id="talkList" title="选择对话动作" aria-label="选择对话动作" data-icon="up"></button>
+    </div>
+  </div>
+</div>
+<section id="options" class="popup" hidden aria-label="播放器设置">
+  <div class="row"><strong>播放与镜头</strong><button class="x" data-close data-icon="close" aria-label="关闭设置"></button></div>
+  <div class="row"><label for="speed">播放速度</label><select id="speed"><option value=".5">0.5 ×</option><option value=".75">0.75 ×</option><option value="1" selected>1.0 ×</option><option value="1.25">1.25 ×</option><option value="1.5">1.5 ×</option><option value="2">2.0 ×</option></select></div>
+  <div class="row"><label for="zoom">镜头缩放</label><output id="percent" for="zoom">100%</output></div>
+  <input id="zoom" aria-label="镜头缩放" type="range" min="65" max="300" value="100">
+  <label class="row">视线跟随<input type="checkbox" id="follow" checked></label>
+  <label class="row">允许拖动镜头<input type="checkbox" id="drag"></label>
+  <button id="reset">恢复默认镜头</button>
+  <p>按住角色头部拖动即可摸头。滚轮缩放，H 键隐藏界面，Alt + W 打开角色库。</p>
+</section>
+<section id="lines" class="popup" hidden aria-label="选择对话动作">
+  <div class="row"><strong>对话动作</strong><button class="x" data-close data-icon="close" aria-label="关闭对话选择"></button></div>
+  <div id="phrases"></div>
+  <p>仅播放骨骼中的对话动作，不含语音。</p>
+</section>
+<dialog id="library" aria-label="角色库">
+  <div class="drawerTitle">
+    <img src="./star.svg" width="31" height="31" alt="">
+    <h2>角色库</h2><span id="libraryCount"></span>
+    <button id="closeLib" class="x" aria-label="关闭角色库" title="关闭 (Esc)" data-icon="close"></button>
+  </div>
+  <div class="filters">
+    <label class="query"><i data-icon="search"></i><input type="search" placeholder="搜索角色、服装或编号" aria-label="搜索角色、服装或编号" id="query" autocomplete="off" autofocus></label>
+    <div class="selectors">
+      <select id="schoolSelect" aria-label="按学园筛选"><option value="">全部学园</option></select>
+      <select id="variant" aria-label="按服装筛选"><option value="">全部服装</option></select>
+    </div>
+    <nav id="tabs"><button data-tab="all" class="chosen">全部</button><button data-tab="saved">收藏</button><button data-tab="multi">多人</button><button data-tab="unknown">待核对</button></nav>
+  </div>
+  <div id="results"></div>
+  <div class="libraryBottom"><span id="resultCount"></span><button id="resetList">清空筛选</button></div>
+</dialog>
+<div id="loading" role="status"><img src="./star.svg" alt="" width="44" height="44"><span id="message">正在打开记忆大厅…</span></div>
+<div id="toast" role="status" hidden></div>
+<button id="restore" hidden aria-label="显示界面" title="显示界面 (H)" data-icon="eye"></button>
+<section id="error" class="popup" hidden role="alert">
+  <strong>这组大厅暂时无法打开</strong><p id="reason"></p>
+  <button id="retry">重试</button><button id="choose">选择其他角色</button>
+</section>
+<noscript>请开启 JavaScript 后重新打开播放器。</noscript>
+</body>
+</html>

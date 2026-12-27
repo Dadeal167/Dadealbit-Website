@@ -15,3 +15,6 @@ node scripts/package-editor.mjs "../Dadealbit/dist/online" 1.2.2
 手动发布时，一并提交新生成的 `editor/index.html`、`editor/sw.js`、`editor/shell-*.html` 和 `editor/releases/` 中的对应版本目录。安装清单和图标也在对应的版本目录中。已加载的可选工具可以复用本地缓存，云端文档和未缓存的工具仍需要网络。
 
 绘图页的源码位于 `plot/`。修改源码后运行 `node scripts/package-plot.mjs`，使用相邻 `Dadealbit` 仓库的 esbuild 和 KaTeX 更新 `plot/plot.bundle.js`。浏览器打开绘图页时可离线排版公式。
+
+记忆大厅合集播放器位于 `dadeal/`，访问 <https://dadealbit.xyz/dadeal/>。它由本地播放器静态导出：
+入口按姓名拼音首字母排序，285 组大厅的数据位于 `dadeal/library.json`，纹理为 WebP，骨骼为浏览器端解压的 gzip 文件。
