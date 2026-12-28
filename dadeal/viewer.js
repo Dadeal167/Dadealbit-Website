@@ -71,7 +71,7 @@ export class Viewer{
     this.tick=t=>{
       const delta=this.last ? clamp((t-this.last)/1000,0,.065) : 0;
       this.last=t;
-      if(!document.hidden && !this.el.inert && this.main && !gl.isContextLost()){
+      if(!document.hidden && !this.el.hidden && !this.el.inert && this.main && !gl.isContextLost()){
         const resized=this.viewport();
         if(!this.paused||this.dirty||resized){
           try {this.draw(this.paused?0:delta*this.speed);}
@@ -124,6 +124,21 @@ export class Viewer{
     for(const l of this.layers)l.atlas.dispose();
     this.layers=[];
     this.main=null;
+  }
+  park(){
+    // The old canvas is never recycled before the composite is fully opaque.
+    // Drop skeleton references and full-size targets, but reuse GL programs.
+    this.el.hidden=true;this.el.inert=true;
+    this.request?.abort();this.request=null;
+    this.clear();
+    this.item=this.head=this.eye=this.eyeKey=this.patKey=null;
+    this.el.classList.remove('pan');
+    this.el.width=this.el.height=1;
+    if(!this.gl.isContextLost()){
+      for(const post of [this.fx.post,this.mika?.post]){
+        if(post?.w>1)post.ensureSize(1,1);
+      }
+    }
   }
   async load(item){
     this.request?.abort();

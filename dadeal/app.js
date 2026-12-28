@@ -1,6 +1,6 @@
-import {createVoice} from './voice.js?v=ml5';
-import {createMusic} from './music.js?v=ml5';
-import {Viewer} from "./viewer.js?v=ml5";
+import {createVoice} from './voice.js?v=ml6';
+import {createMusic} from './music.js?v=ml6';
+import {Viewer} from "./viewer.js?v=ml6";
 
 const $=id=>document.getElementById(id);
 const icons={
@@ -31,7 +31,7 @@ function icon(el,key){
 document.querySelectorAll('[data-icon]').forEach(el=>icon(el,el.dataset.icon));
 
 const dialog=$('library');
-let library=[], favorites=new Set(), current=null, pending=null, tab='all', generation=0, viewer;
+let library=[], favorites=new Set(), current=null, pending=null, tab='all', viewer;
 let filtered=[], nextLine=0, toastTimer;
 const FACE_COLUMNS=17;
 const nameOrder=new Intl.Collator('zh-CN-u-co-pinyin',{usage:'sort',sensitivity:'base',numeric:true});
@@ -108,39 +108,70 @@ function closeMenu(){
 dialog.addEventListener('close',moveOverlay);
 dialog.addEventListener('cancel',e=>{e.preventDefault();closeMenu()});
 
-// The GL buffer is not preserved between frames. Draw once and capture in
-// this same task before releasing the old Spine scene. No readback at idle.
-const still=$('transition');
-let dissolve;
-function freezeFrame(){
- if(!viewer?.main||pending||!current)return;
- const scene=viewer.el;
- let outgoing,weight=0;
- if(dissolve){
-   weight=parseFloat(getComputedStyle(still).opacity);
-   outgoing=document.createElement('canvas');
-   outgoing.width=still.width;outgoing.height=still.height;
-   outgoing.getContext('2d').drawImage(still,0,0);
-   dissolve.cancel();dissolve=null;
+// Keep two bounded render slots. Only the front slot owns input, UI and
+// voice events. The other can load Spine/FX without mutating the live scene.
+// A long press opens a native modal while the finger still owns pointer
+// capture. Suppress its synthetic click, not the next physical tap.
+let openedByHold=false;
+document.addEventListener('pointerdown',()=>{openedByHold=false},true);
+document.addEventListener('click',e=>{
+ if(openedByHold&&e.detail>0){
+   openedByHold=false;e.preventDefault();e.stopImmediatePropagation();
  }
- viewer.viewport();viewer.draw(0);
- still.width=scene.width;still.height=scene.height;
- const ctx=still.getContext('2d',{alpha:false});
- ctx.drawImage(scene,0,0);
- if(outgoing){ctx.globalAlpha=weight;ctx.drawImage(outgoing,0,0,still.width,still.height);ctx.globalAlpha=1}
- still.hidden=false;
+},true);
+let spare=null, preparing=null, switching=false, lastFailed=null;
+function activate(slot){
+ viewer=slot;
 }
-function reveal(seq){
- if(still.hidden)return;
- const done=()=>{
-   if(generation!==seq)return;
-   still.hidden=true;still.width=still.height=1;
-   dissolve?.cancel();dissolve=null;
- };
- if(reduce.matches){done();return}
- dissolve=still.animate([{opacity:1},{opacity:0}],{duration:620,easing:'cubic-bezier(.42,0,.22,1)',fill:'forwards'});
- dissolve.onfinish=done;
+function createSlot(canvas){
+ const slot=new Viewer(canvas,(type,e)=>{
+   if(slot!==viewer){
+     if(type==='error')slot.renderError=e;
+     return;
+   }
+   if(type==='error')failure(e);
+   else if(type==='menu'){openedByHold=true;openLibrary()}
+   else if(type==='tap'){if(!dialog.open&&!pending&&!viewer.paused)talk()}
+   else if(type==='voice')voice.action(e);
+   else if(type==='voiceClock')voice.tick(e);
+   else sync();
+ });
+ return slot;
 }
+const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+function checkFrame(slot){
+ if(slot.renderError)throw slot.renderError;
+ if(!slot.main||slot.gl.isContextLost())throw Error('新大厅的画面暂未就绪');
+}
+async function handoff(next){
+ const old=viewer,front=old.el,back=next.el;
+ next.speed=old.speed;next.follow=old.follow;
+ next.last=performance.now();
+ back.inert=false;
+ // load() has rendered a full frame. Let both WebGL surfaces advance,
+ // keeping the old surface opaque underneath, even if frame rates differ.
+ await nextFrame();
+ checkFrame(next);
+ const fade=back.animate([{opacity:0},{opacity:1}],{
+   duration:reduce.matches?0:620,easing:'cubic-bezier(.42,0,.22,1)',fill:'forwards'
+ });
+ try{
+   await fade.finished;
+   await nextFrame();
+   checkFrame(next);
+   const focused=document.activeElement===front;
+   front.hidden=true;front.inert=true;
+   front.id='transition';back.id='scene';
+   for(const key of ['tabindex','aria-label','aria-keyshortcuts']){
+     back.setAttribute(key,front.getAttribute(key));
+     front.removeAttribute(key);
+   }
+   front.setAttribute('aria-hidden','true');back.removeAttribute('aria-hidden');
+   activate(next);spare=old;
+   if(focused)back.focus({preventScroll:true});
+ }finally{fade.cancel()}
+}
+
 function failure(e){
  voice.clear();music.clear();
  $('loading').hidden=true;$('error').hidden=false;
@@ -192,34 +223,69 @@ function renderIdentity(){
  }));
  sync();
 }
-async function select(item){
+function select(item){
  if(!item||!viewer)return;
  closeMenu();
- if(item===current&&!pending&&viewer.main&&$('error').hidden)return;
- const seq=++generation;
+ if(item===pending||(!pending&&item===current&&viewer.main&&$('error').hidden))return;
+ pending=item;
+ // Supersede unfinished loads. Once two scenes are blending, finish the
+ // blend and go straight to the newest request; never snap backwards.
+ if(switching){preparing?.request?.abort();return}
+ return switchLoop();
+}
+async function switchLoop(){
+ switching=true;
  try{
-   viewer.cancelHold();
-   freezeFrame();
-   pending=item;
-   $('scene').inert=true;
-   $('error').hidden=true;
-   $('message').textContent='正在载入 '+item.actor+' · '+label(item);
-   $('loading').hidden=false;
-   voice.clear();music.leaving(item);
-   await viewer.load(item);
-   if(seq!==generation)return;
-   current=item;pending=null;nextLine=0;
-   music.select(item);voice.select(item);
-   renderIdentity();
-   $('loading').hidden=true;$('controls').hidden=false;
-   $('scene').inert=false;
-   save('last',item.id);
-   reveal(seq);
- }catch(e){
-   if(seq!==generation)return;
-   failure(e);
+   while(pending){
+     const item=pending;
+     if(current===item&&viewer.main){pending=null;break}
+     let next=null;
+     const replace=!!(current&&viewer.main);
+     try{
+       $('error').hidden=true;
+       $('message').textContent='正在载入 '+item.actor+' · '+label(item);
+       $('loading').hidden=false;
+       next=replace?(spare??=createSlot($('transition'))):viewer;
+       next.el.inert=true;
+       next.el.hidden=false;
+       next.renderError=null;
+       next.speed=viewer.speed;next.follow=viewer.follow;
+       preparing=next;
+       music.prepare(item);
+       await next.load(item);
+       if(pending!==item)throw new DOMException('已改选','AbortError');
+       preparing=null;
+       checkFrame(next);
+       if(replace)await handoff(next);
+       else next.el.inert=false;
+     }catch(e){
+       preparing=null;
+       music.cancelPrepare();
+       if(next&&next!==viewer)next.park();
+       if(pending!==item)continue;
+       pending=null;lastFailed=item;
+       if(current&&viewer.main){
+         console.warn('未能切换大厅，保留原场景',item.id,e);
+         toast('载入失败，继续播放当前大厅');
+       }else failure(e);
+       break;
+     }
+     current=item;lastFailed=null;nextLine=0;
+     if(pending===item)pending=null;
+     // Neither the old speech nor its music is interrupted during loading.
+     voice.select(item);music.select(item);
+     if(replace)spare.park();
+     renderIdentity();
+     $('controls').hidden=false;
+     if(dialog.open)listEntries();
+     save('last',item.id);
+   }
+ }finally{
+   switching=false;preparing=null;
+   $('loading').hidden=true;
  }
 }
+
 function step(delta){
  if(!library.length)return;
  const active=pending||current;
@@ -292,7 +358,7 @@ function avatarFor(item){
 }
 function openLibrary(){
  if(dialog.open){closeMenu();return}
- if(!library.length||($('error').hidden&&pending))return;
+ if(!library.length||(!current&&$('error').hidden&&pending))return;
  viewer?.cancelHold();
  if(viewer)viewer.pointer=null;
  $('controls').hidden=!viewer?.main||!current;
@@ -376,7 +442,7 @@ $('intro').onclick=()=>{closeMenu();viewer.play(viewer.mode==='intro'?'idle':'in
 $('pat').onclick=()=>{closeMenu();viewer.play(viewer.mode==='pat'?'end':'pat')};
 $('talk').onclick=()=>talk();
 $('talkList').onclick=()=>showLines($('lines').hidden);
-$('retry').onclick=()=>viewer&&pending?select(pending):location.reload();
+$('retry').onclick=()=>viewer&&lastFailed?select(lastFailed):location.reload();
 $('reset').onclick=()=>{viewer.resetCamera();sync();toast('已恢复默认镜头')};
 $('speed').onchange=e=>{viewer.speed=Number(e.target.value);voice.speed(viewer.speed)};
 $('zoom').oninput=e=>{viewer.zoom=Number(e.target.value)/100;viewer.dirty=true;sync()};
@@ -388,7 +454,7 @@ window.addEventListener('keydown',e=>{
  if(dialog.open&&e.code==='KeyH'&&!e.target.matches('input,select')){closeMenu();return}
  if(dialog.open||e.altKey)return;
  if(e.key==='Escape'){closeMenu();return}
- if(e.target.matches('input,select')||!viewer?.main||pending)return;
+ if(e.target.matches('input,select')||!viewer?.main||!current)return;
  if(e.code==='KeyM'&&!e.repeat){e.preventDefault();music.toggle();return}
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)pause()}
  else if(e.key==='ArrowLeft')step(-1);
@@ -404,14 +470,7 @@ async function init(){
  library=await r.json();
  music.load(library);
  prepare();
- viewer=new Viewer($('scene'),(type,e)=>{
-   if(type==='error')failure(e);
-   else if(type==='menu')openLibrary();
-   else if(type==='tap'){if(!dialog.open&&!pending&&!viewer.paused)talk()}
-   else if(type==='voice')voice.action(e);
-   else if(type==='voiceClock')voice.tick(e);
-   else sync();
- });
+ activate(createSlot($('scene')));
  await select(library.find(x=>x.id===get('last'))||library[0]);
 }
 init().catch(failure);

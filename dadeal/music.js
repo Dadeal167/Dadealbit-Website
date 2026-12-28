@@ -78,7 +78,7 @@ export function createMusic({$,icon,get,save,toast}){
   function refresh(){
     const playing=!!source&&enabled&&!paused;
     $('music').classList.toggle('playing',playing);
-    $('music').title=playing?'正在播放 · '+titleOf(track[0]):'背景音乐 (M)';
+    $('music').title=playing?'正在播放 · '+titleOf(active):'背景音乐 (M)';
     $('trackTitle').textContent=track?titleOf(track[0]):initial?'读取曲目…':'暂无对应曲目';
     $('musicToggle').disabled=!track||busy;
     icon($('musicToggle'),enabled&&available()?'pause':'play');
@@ -86,64 +86,101 @@ export function createMusic({$,icon,get,save,toast}){
     $('musicToggle').setAttribute('aria-label',$('musicToggle').title);
     $('trackState').textContent=failure||(busy?'正在匹配本机曲库…':!track?'随大厅切换':
       !available()?'尚未连接本机曲库':!enabled?'已就绪 · 随大厅切换':paused?'随画面暂停':
-      !source?'正在载入…':ctx.state!=='running'?'等待浏览器允许播放':'正在播放 · 循环');
+      !source?'正在载入…':active!==track[0]?'正在切换配乐…':ctx.state!=='running'?'等待浏览器允许播放':'正在播放 · 循环');
     $('musicPicker').hidden=fromServer()&&!files.size;
     $('musicImport').disabled=busy;
     $('musicImport').textContent=files.size?'更换曲库 · '+files.size+' / '+titles.size+' 首':'选择本机曲库';
   }
+  let warm=null;
+  const tails=new Set();
+  function cancelPrepare(){
+    warm?.controller.abort();warm=null;
+  }
+  async function decode(name,file,signal){
+    let data;
+    if(file)data=await file.arrayBuffer();
+    else{
+      const response=await fetch('./music/'+encodeURIComponent(name)+'.ogg',{signal});
+      if(!response.ok)throw Error('BGM '+response.status);
+      data=await response.arrayBuffer();
+    }
+    signal.throwIfAborted();
+    if(ascii.decode(data.slice(0,4))!=='OggS')throw Error('Not Ogg');
+    return ctx.decodeAudioData(data);
+  }
+  // Decoding is speculative: it cannot change the audible gain or source.
+  function prepare(next){
+    cancelPrepare();
+    const name=config?.tracks[config.lobbies[next.id]]?.[0];
+    if(!enabled||!ctx||!name||name===active)return;
+    const file=files.get(name);
+    if(!file&&!(local&&next.localBgm===name))return;
+    const controller=new AbortController();
+    warm={name,controller,buffer:decode(name,file,controller.signal).catch(()=>null)};
+  }
   function stop(){
-    serial++;request?.abort();request=null;
-    if(source){source.onended=null;source.stop();source.disconnect();source=null}
-    active=null;
+    cancelPrepare();serial++;request?.abort();request=null;
+    if(source){source.stop();source.disconnect();gain.disconnect();source=null;gain=null}
+    for(const node of tails)node.stop();
+    tails.clear();active=null;
   }
   function wake(){
     if(!ctx){
       ctx=new AudioContext();
-      gain=ctx.createGain();gain.gain.value=0;
-      duck=ctx.createGain();duck.gain.value=voiced ? .37 : 1;gain.connect(duck);duck.connect(ctx.destination);
+      duck=ctx.createGain();duck.gain.value=voiced ? .37 : 1;
+      duck.connect(ctx.destination);
       ctx.onstatechange=refresh;
     }
     if(ctx.state!=='running'&&!paused)ctx.resume().catch(()=>{failure='请再次点击播放';refresh()});
   }
+  function retire(node,level,now,duration){
+    tails.add(node);
+    node.onended=()=>{tails.delete(node);node.disconnect();level.disconnect()};
+    const g=level.gain;
+    if(g.cancelAndHoldAtTime)g.cancelAndHoldAtTime(now);
+    else{
+      const old=g.value;
+      g.cancelScheduledValues(now);g.setValueAtTime(old,now);
+    }
+    g.linearRampToValueAtTime(0,now+duration);
+    node.stop(now+duration);
+  }
   async function play(){
     if(!enabled||!available()){stop();refresh();return}
-    if(source&&active===track[0]){updateVolume();refresh();return}
-    stop();
-    const ticket=serial,name=track[0],file=files.get(name);
-    const abort=request=new AbortController();
+    const ticket=++serial,name=track[0],file=files.get(name);
+    request?.abort();request=null;
+    if(source&&active===name){cancelPrepare();updateVolume();refresh();return}
+    const ready=warm?.name===name?warm:null;
+    if(ready)warm=null;else cancelPrepare();
+    const controller=request=ready?.controller??new AbortController();
     refresh();
     try{
-      let data;
-      if(file)data=await file.arrayBuffer();
-      else{
-        if(!fromServer())throw Error('No local audio');
-        const response=await fetch('./music/'+encodeURIComponent(name)+'.ogg',{signal:abort.signal});
-        if(!response.ok)throw Error('BGM '+response.status);
-        data=await response.arrayBuffer();
-      }
+      const buffer=await (ready?.buffer??decode(name,file,controller.signal));
       if(ticket!==serial)return;
-      if(ascii.decode(data.slice(0,4))!=='OggS')throw Error('Not Ogg');
-      const buffer=await ctx.decodeAudioData(data);
-      if(ticket!==serial)return;
-      const next=ctx.createBufferSource();
+      if(!buffer)throw Error('BGM decode');
+      const next=ctx.createBufferSource(),level=ctx.createGain();
       next.buffer=buffer;next.loop=true;
       const [,start,end]=track;
       const until=end>0?Math.min(end,buffer.duration):buffer.duration;
       next.loopStart=start>=0&&start<until?start:0;
       next.loopEnd=until;
-      // A new song fades in; an unchanged track keeps its playback clock.
-      gain.gain.cancelScheduledValues(ctx.currentTime);
-      gain.gain.setValueAtTime(0,ctx.currentTime);
-      gain.gain.linearRampToValueAtTime((+volume.value/100)*(track[3]??1),ctx.currentTime+.38);
-      next.connect(gain);next.start();
-      source=next;active=name;
+      const now=ctx.currentTime,duration=source ? .24 : .38;
+      level.gain.setValueAtTime(0,now);
+      level.gain.linearRampToValueAtTime((+volume.value/100)*(track[3]??1),now+duration);
+      next.connect(level);level.connect(duck);next.start(now);
+      // Start the replacement first, then drain the old song. An unchanged
+      // track never gets here and keeps its original playback clock.
+      if(source)retire(source,gain,now,duration);
+      source=next;gain=level;active=name;
     }catch(e){
       if(ticket!==serial)return;
-      failure='曲目不可用，请检查 OGG 或浏览器支持';
-      enabled=false;stop();toast(failure);
+      if(source)failure='新曲无法载入，继续播放上一首';
+      else{failure='曲目不可用，请检查 OGG 或浏览器支持';enabled=false;stop()}
+      toast(failure);
     }
     refresh();
   }
+
   async function importFiles(list){
     if(!config||busy)return;
     busy=true;failure='';refresh();
@@ -210,18 +247,10 @@ export function createMusic({$,icon,get,save,toast}){
   }
   window.addEventListener('pagehide',()=>{enabled=false;stop();refresh()});
   refresh();
-  function leaving(next){
-    if(!enabled||!source||!gain||!ctx)return;
-    const target=config?.tracks[config.lobbies[next.id]];
-    if(active===target?.[0])return;
-    const now=ctx.currentTime;
-    gain.gain.cancelScheduledValues(now);
-    gain.gain.setTargetAtTime(0,now,.052);
-  }
   function speaking(value){
     voiced=value;
     if(duck)duck.gain.setTargetAtTime(value ? .37 : 1,ctx.currentTime,value ? .055 : .2);
   }
-  return {load,select,toggle,pauseScene,leaving,speaking,clear:()=>select(null)};
+  return {load,select,toggle,pauseScene,prepare,cancelPrepare,speaking,clear:()=>select(null)};
 }
 
