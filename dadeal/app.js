@@ -1,5 +1,5 @@
 import {createVoice} from './voice.js?v=ml7';
-import {createMusic} from './music.js?v=ml6';
+import {createMusic} from './music.js?v=ml8';
 import {Viewer} from "./viewer.js?v=ml6";
 
 const $=id=>document.getElementById(id);

@@ -1,18 +1,33 @@
-// Music stays on the owner's computer. The public site has only a lookup
-// table; all audio comes from a user-selected file or the loopback player.
+// Hosted MP3 BGM tracks live under ./music/<name>.mp3 on both the online site
+// and the local player, with optional local-directory override as fallback.
 const ascii=new TextDecoder('ascii');
+const AC=window.AudioContext||window.webkitAudioContext;
 const local=['127.0.0.1','localhost'].includes(location.hostname);
 const titleOf=n=>n.replace(/^Theme_/,'Theme ').replaceAll('_',' ');
 const cleanVolume=n=>Math.max(0,Math.min(100,Number.isFinite(n)?n:30));
 
+function isAudioPayload(buf){
+  if(buf.byteLength<4)return false;
+  const u8=new Uint8Array(buf,0,4);
+  if(u8[0]===0x4f&&u8[1]===0x67&&u8[2]===0x67&&u8[3]===0x53)return true; // OggS
+  if(u8[0]===0x49&&u8[1]===0x44&&u8[2]===0x33)return true; // ID3
+  if(u8[0]===0xff&&(u8[1]&0xe0)===0xe0)return true; // MP3 frame sync
+  return false;
+}
+
 async function matchDirectory(files,names){
   const found=new Map(), numeric=new Map(), wanted=new Map();
-  for(const name of names)wanted.set(name.toLowerCase()+'.ogg',name);
+  for(const name of names){
+    wanted.set(name.toLowerCase()+'.ogg',name);
+    wanted.set(name.toLowerCase()+'.mp3',name);
+  }
   let catalog;
   for(const file of files){
     const key=file.name.toLowerCase();
-    if(wanted.has(key))found.set(wanted.get(key),file);
-    else if(key==='mediacatalog.bytes')catalog=file;
+    if(wanted.has(key)){
+      const target=wanted.get(key);
+      if(!found.has(target)||key.endsWith('.ogg'))found.set(target,file);
+    }else if(key==='mediacatalog.bytes')catalog=file;
     else if(/^\d+_\d+$/.test(key)){
       const keyId=key.split('_')[1];
       if(!numeric.has(keyId))numeric.set(keyId,[]);
@@ -50,7 +65,7 @@ async function directoryFiles(folder,depth=0){
       }catch{}
     }else if(handle.kind==='directory'&&name.toLowerCase()==='catalog'){
       try{files.push(await (await handle.getFileHandle('MediaCatalog.bytes')).getFile())}catch{}
-    }else if(handle.kind==='file'&&(/\.ogg$/i.test(name)||name.toLowerCase()==='mediacatalog.bytes')){
+    }else if(handle.kind==='file'&&(/\.(ogg|mp3)$/i.test(name)||name.toLowerCase()==='mediacatalog.bytes')){
       files.push(await handle.getFile());
     }else if(handle.kind==='file'&&/^\d+_\d+$/.test(name)){
       // Delay opening non-OGG assets: use the numeric catalog suffix first.
@@ -73,8 +88,8 @@ export function createMusic({$,icon,get,save,toast}){
   volume.oninput=()=>{updateVolume();save('musicVolume',volume.value)};
   updateVolume();
 
-  const fromServer=()=>local&&!!track&&item?.localBgm===track[0];
-  const available=()=>track&&(files.has(track[0])||fromServer());
+  const hosted=()=>!!track&&(!local||item?.localBgm===track[0]);
+  const available=()=>!!track&&(files.has(track[0])||hosted());
   function refresh(){
     const playing=!!source&&enabled&&!paused;
     $('music').classList.toggle('playing',playing);
@@ -87,7 +102,7 @@ export function createMusic({$,icon,get,save,toast}){
     $('trackState').textContent=failure||(busy?'正在匹配本机曲库…':!track?'随大厅切换':
       !available()?'尚未连接本机曲库':!enabled?'已就绪 · 随大厅切换':paused?'随画面暂停':
       !source?'正在载入…':active!==track[0]?'正在切换配乐…':ctx.state!=='running'?'等待浏览器允许播放':'正在播放 · 循环');
-    $('musicPicker').hidden=fromServer()&&!files.size;
+    $('musicPicker').hidden=available()&&!failure&&!files.size;
     $('musicImport').disabled=busy;
     $('musicImport').textContent=files.size?'更换曲库 · '+files.size+' / '+titles.size+' 首':'选择本机曲库';
   }
@@ -100,12 +115,16 @@ export function createMusic({$,icon,get,save,toast}){
     let data;
     if(file)data=await file.arrayBuffer();
     else{
-      const response=await fetch('./music/'+encodeURIComponent(name)+'.ogg',{signal});
+      const base='./music/'+encodeURIComponent(name);
+      let response=await fetch(base+'.mp3',{signal});
+      if(!response.ok&&local&&response.status===404){
+        response=await fetch(base+'.ogg',{signal});
+      }
       if(!response.ok)throw Error('BGM '+response.status);
       data=await response.arrayBuffer();
     }
     signal.throwIfAborted();
-    if(ascii.decode(data.slice(0,4))!=='OggS')throw Error('Not Ogg');
+    if(!isAudioPayload(data))throw Error('Invalid audio');
     return ctx.decodeAudioData(data);
   }
   // Decoding is speculative: it cannot change the audible gain or source.
@@ -114,7 +133,7 @@ export function createMusic({$,icon,get,save,toast}){
     const name=config?.tracks[config.lobbies[next.id]]?.[0];
     if(!enabled||!ctx||!name||name===active)return;
     const file=files.get(name);
-    if(!file&&!(local&&next.localBgm===name))return;
+    if(!file&&local&&next.localBgm!==name)return;
     const controller=new AbortController();
     warm={name,controller,buffer:decode(name,file,controller.signal).catch(()=>null)};
   }
@@ -126,7 +145,7 @@ export function createMusic({$,icon,get,save,toast}){
   }
   function wake(){
     if(!ctx){
-      ctx=new AudioContext();
+      ctx=new AC();
       duck=ctx.createGain();duck.gain.value=voiced ? .37 : 1;
       duck.connect(ctx.destination);
       ctx.onstatechange=refresh;
@@ -175,7 +194,7 @@ export function createMusic({$,icon,get,save,toast}){
     }catch(e){
       if(ticket!==serial)return;
       if(source)failure='新曲无法载入，继续播放上一首';
-      else{failure='曲目不可用，请检查 OGG 或浏览器支持';enabled=false;stop()}
+      else{failure='曲目载入失败，请稍后重试或检查网络';enabled=false;stop()}
       toast(failure);
     }
     refresh();
@@ -228,7 +247,6 @@ export function createMusic({$,icon,get,save,toast}){
     play();
   }
   function pauseScene(value){
-    if(paused===value)return;
     paused=value;
     if(ctx&&enabled){
       if(paused)ctx.suspend().catch(()=>{});
@@ -253,4 +271,3 @@ export function createMusic({$,icon,get,save,toast}){
   }
   return {load,select,toggle,pauseScene,prepare,cancelPrepare,speaking,clear:()=>select(null)};
 }
-
