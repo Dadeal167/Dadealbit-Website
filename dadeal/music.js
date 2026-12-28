@@ -77,7 +77,7 @@ async function directoryFiles(folder,depth=0){
 
 export function createMusic({$,icon,get,save,toast}){
   let duck,voiced=false;
-  let ctx,gain,source,config,item,track,active,serial=0,request,enabled=false,paused=false;
+  let ctx,gain,source,config,item,track,active,serial=0,request,enabled=get('music')!=='off',paused=false;
   let files=new Map(),busy=false,failure='',titles=new Set(),initial=true;
   const volume=$('musicVolume');
   volume.value=cleanVolume(Number(get('musicVolume')??30));
@@ -91,7 +91,7 @@ export function createMusic({$,icon,get,save,toast}){
   const hosted=()=>!!track&&(!local||item?.localBgm===track[0]);
   const available=()=>!!track&&(files.has(track[0])||hosted());
   function refresh(){
-    const playing=!!source&&enabled&&!paused;
+    const playing=!!source&&enabled&&!paused&&ctx?.state==='running';
     $('music').classList.toggle('playing',playing);
     $('music').title=playing?'正在播放 · '+titleOf(active):'背景音乐 (M)';
     $('trackTitle').textContent=track?titleOf(track[0]):initial?'读取曲目…':'暂无对应曲目';
@@ -101,7 +101,7 @@ export function createMusic({$,icon,get,save,toast}){
     $('musicToggle').setAttribute('aria-label',$('musicToggle').title);
     $('trackState').textContent=failure||(busy?'正在匹配本机曲库…':!track?'随大厅切换':
       !available()?'尚未连接本机曲库':!enabled?'已就绪 · 随大厅切换':paused?'随画面暂停':
-      !source?'正在载入…':active!==track[0]?'正在切换配乐…':ctx.state!=='running'?'等待浏览器允许播放':'正在播放 · 循环');
+      !source?'正在载入…':active!==track[0]?'正在切换配乐…':ctx?.state!=='running'?'等待浏览器允许播放':'正在播放 · 循环');
     $('musicPicker').hidden=available()&&!failure&&!files.size;
     $('musicImport').disabled=busy;
     $('musicImport').textContent=files.size?'更换曲库 · '+files.size+' / '+titles.size+' 首':'选择本机曲库';
@@ -143,14 +143,36 @@ export function createMusic({$,icon,get,save,toast}){
     for(const node of tails)node.stop();
     tails.clear();active=null;
   }
-  function wake(){
+  let armed=false;
+  function unlock(){
+    if(!enabled||paused||!ctx)return;
+    if(ctx.state==='running'){disarm();return}
+    ctx.resume().then(()=>{if(ctx?.state==='running')disarm();refresh()}).catch(()=>{});
+  }
+  function arm(){
+    if(armed)return;armed=true;
+    window.addEventListener('pointerdown',unlock,true);
+    window.addEventListener('keydown',unlock,true);
+  }
+  function disarm(){
+    if(!armed)return;armed=false;
+    window.removeEventListener('pointerdown',unlock,true);
+    window.removeEventListener('keydown',unlock,true);
+  }
+  function wake(interactive=false){
     if(!ctx){
       ctx=new AC();
       duck=ctx.createGain();duck.gain.value=voiced ? .37 : 1;
       duck.connect(ctx.destination);
-      ctx.onstatechange=refresh;
+      ctx.onstatechange=()=>{if(ctx?.state==='running')disarm();refresh()};
     }
-    if(ctx.state!=='running'&&!paused)ctx.resume().catch(()=>{failure='请再次点击播放';refresh()});
+    if(ctx.state!=='running'&&!paused){
+      arm();
+      ctx.resume().then(()=>{if(ctx?.state==='running')disarm();refresh()}).catch(()=>{
+        if(interactive)failure='请再次点击播放';
+        refresh();
+      });
+    }
   }
   function retire(node,level,now,duration){
     tails.add(node);
@@ -166,6 +188,7 @@ export function createMusic({$,icon,get,save,toast}){
   }
   async function play(){
     if(!enabled||!available()){stop();refresh();return}
+    try{wake()}catch{failure='浏览器未开启音频';enabled=false;refresh();return}
     const ticket=++serial,name=track[0],file=files.get(name);
     request?.abort();request=null;
     if(source&&active===name){cancelPrepare();updateVolume();refresh();return}
@@ -208,7 +231,7 @@ export function createMusic({$,icon,get,save,toast}){
       if(!result.size)throw Error('No tracks');
       files=result;stop();
       toast('已匹配 '+files.size+' / '+titles.size+' 首本地音乐');
-      if(available()){wake();enabled=true;play()}
+      if(available()){wake(true);enabled=true;save('music','on');play()}
       else failure='该目录中没有当前曲目';
     }catch{failure='未找到可用曲目，请选择音乐目录或 MediaPatch';toast(failure)}
     finally{busy=false;refresh()}
@@ -216,7 +239,7 @@ export function createMusic({$,icon,get,save,toast}){
   async function choose(){
     if(!config||busy)return;
     try{
-      wake();
+      wake(true);
       if(!window.showDirectoryPicker){$('musicFiles').click();return}
       const folder=await window.showDirectoryPicker({mode:'read'});
       busy=true;refresh();
@@ -234,9 +257,9 @@ export function createMusic({$,icon,get,save,toast}){
   };
   function toggle(){
     if(busy||!track)return;
-    if(enabled&&available()){enabled=false;stop();ctx?.suspend().catch(()=>{});refresh();return}
+    if(enabled&&available()){enabled=false;save('music','off');disarm();stop();ctx?.suspend().catch(()=>{});refresh();return}
     if(!available()){choose();return}
-    try{wake();failure='';enabled=true;play()}
+    try{wake(true);failure='';enabled=true;save('music','on');play()}
     catch{failure='浏览器未开启音频';enabled=false;refresh()}
   }
   $('musicToggle').onclick=toggle;
@@ -263,7 +286,7 @@ export function createMusic({$,icon,get,save,toast}){
       initial=false;select(item);
     }catch{initial=false;failure='曲目表加载失败，请刷新';refresh()}
   }
-  window.addEventListener('pagehide',()=>{enabled=false;stop();refresh()});
+  window.addEventListener('pagehide',()=>{enabled=false;disarm();stop();refresh()});
   refresh();
   function speaking(value){
     voiced=value;

@@ -10,22 +10,45 @@ export function createVoice({$,get,save,speaking}){
  // Kivo Wiki contributors via StuArchive · CC BY-NC-SA 4.0. Matched,
  // line-broken and supplemented with new translations. See Sounds.
  const subs=$('captions'),subOn=$('captionOn');
- let track=null,displayed='',pageCue=null,pages=[];
+ const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+ let track=null,displayed='',pageCue=null,pages=[],charEls=[],rowStarts=[],revealed=0;
  subOn.checked=get('captions')!=='off';
- function paint(text){
-   if(text===displayed)return;
-   displayed=text;
-   subs.replaceChildren(...(text?text.split('\n').map(line=>{
-     const row=document.createElement('div');
-     // Some CJK fonts put the ellipsis at the baseline. Keep the
-     // real punctuation for assistive technology, but centre its dots.
-     row.replaceChildren(...line.split(/(…)/).map(s=>{
-       if(s!=='…')return s;
-       const el=document.createElement('span');
-       el.className='dots';el.textContent=s;return el;
-     }));
-     return row;
-   }):[]));
+ function paint(text,shown=Infinity){
+   if(text!==displayed){
+     displayed=text;charEls=[];rowStarts=[];revealed=0;
+     if(!text){subs.replaceChildren();return}
+     let idx=0;
+     const rows=text.split('\n').map(line=>{
+       const row=document.createElement('div');
+       const start=idx;
+       rowStarts.push([row,start]);
+       const nodes=Array.from(line).map(ch=>{
+         const el=document.createElement('span');
+         // Some CJK fonts put the ellipsis at the baseline. Keep the
+         // real punctuation for assistive technology, but centre its dots.
+         el.className=ch==='…'?'dots ch':'ch';
+         el.textContent=ch;
+         charEls.push(el);idx++;
+         return el;
+       });
+       row.replaceChildren(...nodes);
+       return row;
+     });
+     subs.replaceChildren(...rows);
+   }
+   if(!text)return;
+   const target=Math.max(0,Math.min(charEls.length,shown));
+   if(target===revealed&&revealed>0)return;
+   if(target>revealed){
+     for(let i=revealed;i<target;i++)charEls[i].classList.add('on');
+   }else{
+     for(let i=target;i<revealed;i++)charEls[i].classList.remove('on');
+   }
+   for(let r=0;r<rowStarts.length;r++){
+     const [row,start]=rowStarts[r];
+     row.classList.toggle('pending',r>0&&target<=start);
+   }
+   revealed=target;
  }
  function paginate(cue){
    // Keep the game line breaks where possible. For a narrow screen,
@@ -48,9 +71,15 @@ export function createVoice({$,get,save,speaking}){
    let total=0;
    for(let i=0;i<rows.length;i+=2){
      const text=rows.slice(i,i+2).join('\n');
-     total+=text.length;pages.push({text,end:total});
+     const chars=Array.from(text).filter(c=>c!=='\n').length;
+     total+=Math.max(1,chars);pages.push({text,chars,start:0,end:total});
    }
-   for(const page of pages)page.end=cue[3]*page.end/total;
+   let prev=0;
+   for(const page of pages){
+     page.start=prev;
+     page.end=cue[3]*page.end/total;
+     prev=page.end;
+   }
    pageCue=cue;
  }
  function subtitle(){
@@ -64,7 +93,12 @@ export function createVoice({$,get,save,speaking}){
    const elapsed=ms-cue[0];
    if(elapsed>=cue[3]+160)return paint('');
    if(cue!==pageCue)paginate(cue);
-   paint((pages.find(p=>elapsed<p.end)||pages.at(-1)).text);
+   const page=pages.find(p=>elapsed<p.end)||pages.at(-1);
+   if(reduceMotion.matches)return paint(page.text,page.chars);
+   const dur=Math.max(1,page.end-page.start);
+   const step=Math.min(46,Math.max(18,(dur*.72)/Math.max(1,page.chars)));
+   const shown=Math.min(page.chars,Math.max(1,Math.floor(Math.max(0,elapsed-page.start)/step)+1));
+   paint(page.text,shown);
  }
  subOn.onchange=()=>{save('captions',subOn.checked?'on':'off');subtitle()};
  new ResizeObserver(()=>{pageCue=null;subtitle()}).observe(subs);

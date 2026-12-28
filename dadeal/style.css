@@ -251,16 +251,18 @@ input[type=checkbox]:checked::before{transform:translateX(16px)}
    covers these along with the outgoing scene, below the menu. */
 #captions{
   position:fixed;pointer-events:none;user-select:none;-webkit-user-select:none;
-  color:#fff;text-align:left;font-family:"YouYuan","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
-  font-weight:500;font-size:clamp(15px,min(4.13vh,2.33vw),72px);line-height:1.65;
+  color:#fff;text-align:left;font-family:"Resource Han Rounded SC","Chill Round Gothic","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  font-weight:500;font-size:clamp(15px,min(4.13vh,2.33vw),72px);line-height:1.65;letter-spacing:.02em;
   left:max(env(safe-area-inset-left),6vw,min(12.86vw,50vw - 82.54vh));
   right:max(5vw,env(safe-area-inset-right));height:3.3em;
   bottom:max(env(safe-area-inset-bottom),15.08vh - 2.475em,1.6vh);
   -webkit-text-size-adjust:100%;text-size-adjust:100%;
-  -webkit-text-stroke:.078em #303844;paint-order:stroke fill;
+  -webkit-text-stroke:.082em #303844;paint-order:stroke fill;
   text-shadow:0 .025em .055em #17243340;
 }
 #captions>div{position:relative;padding-left:1.31em;white-space:nowrap}
+#captions .ch{opacity:0;transition:opacity .12s ease-out}
+#captions .ch.on{opacity:1}
 #captions .dots{
   display:inline-block;width:1em;color:transparent;-webkit-text-stroke:0;text-shadow:none;
   background:radial-gradient(circle,#fff .053em,#303844 .076em .094em,transparent .118em) left center/33.333333% 100%;
@@ -269,7 +271,9 @@ input[type=checkbox]:checked::before{transform:translateX(16px)}
   content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
   width:1.015em;height:.098em;border-radius:1em;background:white;
   border:.036em solid #303844;box-shadow:0 .025em .055em #17243340;
+  transition:opacity .12s ease-out;
 }
+#captions>div.pending::before{opacity:0}
 @supports not (paint-order:stroke fill){
   #captions{-webkit-text-stroke:0;text-shadow:-1px 0 #303844,1px 0 #303844,0 1px #303844,0 -1px #303844}
 }

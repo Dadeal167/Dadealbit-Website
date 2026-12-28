@@ -1,5 +1,5 @@
-import {createVoice} from './voice.js?v=ml7';
-import {createMusic} from './music.js?v=ml8';
+import {createVoice} from './voice.js?v=ml10';
+import {createMusic} from './music.js?v=ml9';
 import {Viewer} from "./viewer.js?v=ml6";
 
 const $=id=>document.getElementById(id);
@@ -44,7 +44,7 @@ function make(tag,cls,text){
  return e;
 }
 const norm=x=>x.normalize('NFKC').toLowerCase().replace(/\s+/g,'');
-const label=item=>item.note?item.note:item.label;
+const label=item=>item.note?item.note:item.multi?'特典':item.label;
 function toast(text){
  clearTimeout(toastTimer);
  $('toast').hidden=false;$('toast').textContent=text;
@@ -298,7 +298,7 @@ function prepare(){
    if(item.school&&!schools.has(item.school))schools.set(item.school,schools.size);
    if(!item.multi&&item.school)skins.add(item.label);
    item.hue=[225,329,170,275,19,191,245,350,148][(schools.get(item.school)||0)%9];
-   item.hay=norm([item.id,item.actor,item.code,item.school,item.label,item.note,item.aliases].join('|'));
+   item.hay=norm([item.id,item.actor,item.code,item.school,label(item),item.label,item.note,item.aliases].join('|'));
  }
  for(const name of schools.keys())$('schoolSelect').add(new Option(name,name));
  for(const name of skins)$('variant').add(new Option(name,name));
