@@ -5,6 +5,69 @@ export function createVoice({$,get,save,speaking}){
  const toggle=$('voiceOn'),volume=$('voiceVolume'),status=$('voiceStatus');
  let library,scene,ctx,gain,source,request,pack,loading,paused=false,rate=1;
  let stamp=0,sequence=[],cursor=0,clock=0;
+ // [track ms, byte start, byte end, duration ms?, zh-CN?].
+ // Subtitles and audio share a cue, not a separate wall-clock timer.
+ // Kivo Wiki contributors via StuArchive · CC BY-NC-SA 4.0. Matched,
+ // line-broken and supplemented with new translations. See Sounds.
+ const subs=$('captions'),subOn=$('captionOn');
+ let track=null,displayed='',pageCue=null,pages=[];
+ subOn.checked=get('captions')!=='off';
+ function paint(text){
+   if(text===displayed)return;
+   displayed=text;
+   subs.replaceChildren(...(text?text.split('\n').map(line=>{
+     const row=document.createElement('div');
+     // Some CJK fonts put the ellipsis at the baseline. Keep the
+     // real punctuation for assistive technology, but centre its dots.
+     row.replaceChildren(...line.split(/(…)/).map(s=>{
+       if(s!=='…')return s;
+       const el=document.createElement('span');
+       el.className='dots';el.textContent=s;return el;
+     }));
+     return row;
+   }):[]));
+ }
+ function paginate(cue){
+   // Keep the game line breaks where possible. For a narrow screen,
+   // split again near punctuation without moving the first baseline.
+   const max=Math.max(6,Math.floor(subs.clientWidth/parseFloat(getComputedStyle(subs).fontSize)-1.5));
+   const rows=[];
+   for(let line of cue[4].split('\n')){
+     while(line.length>max){
+       let pos=Math.ceil(line.length/Math.ceil(line.length/max));
+       for(let j=pos;j>pos*.6;j--){
+         if(/[。！？，；、…!?]/.test(line[j-1])){pos=j;break}
+       }
+       while(pos<max&&/[。！？，；、…!?）”」]/.test(line[pos]))pos++;
+       while(pos>1&&/[。！？，；、…!?）”」]/.test(line[pos]))pos--;
+       rows.push(line.slice(0,pos));line=line.slice(pos);
+     }
+     rows.push(line);
+   }
+   pages=[];
+   let total=0;
+   for(let i=0;i<rows.length;i+=2){
+     const text=rows.slice(i,i+2).join('\n');
+     total+=text.length;pages.push({text,end:total});
+   }
+   for(const page of pages)page.end=cue[3]*page.end/total;
+   pageCue=cue;
+ }
+ function subtitle(){
+   if(!track||!subOn.checked)return paint('');
+   const rows=scene?.tracks[track];
+   if(!rows)return paint('');
+   const ms=clock*1000+2;
+   let cue=null;
+   for(const row of rows){if(row[0]>ms)break;cue=row}
+   if(!cue?.[4])return paint('');
+   const elapsed=ms-cue[0];
+   if(elapsed>=cue[3]+160)return paint('');
+   if(cue!==pageCue)paginate(cue);
+   paint((pages.find(p=>elapsed<p.end)||pages.at(-1)).text);
+ }
+ subOn.onchange=()=>{save('captions',subOn.checked?'on':'off');subtitle()};
+ new ResizeObserver(()=>{pageCue=null;subtitle()}).observe(subs);
  toggle.checked=get('voice')!=='off';
  volume.value=get('voiceVolume')??'78';
  function level(){
@@ -15,11 +78,11 @@ export function createVoice({$,get,save,speaking}){
  volume.oninput=()=>{level();save('voiceVolume',volume.value)};
  level();
  function describe(){
-   status.textContent=!toggle.checked?'已关闭':!library?'正在读取语音表…':
+   status.textContent=!toggle.checked?'角色语音已关闭':!library?'正在读取语音表…':
      !scene?'此大厅没有对话轨道':pack?'轻点画面或按 T 播放对话':'正在载入角色语音…';
  }
  async function readIndex(){
-   const r=await fetch('./voices.json?v=ml5');
+   const r=await fetch('./voices.json?v=ml7');
    if(!r.ok)throw Error('voice index');
    return r.json();
  }
@@ -31,8 +94,11 @@ export function createVoice({$,get,save,speaking}){
      speaking(false);
    }
  }
+ function stopAudio(){
+   stamp++;stopLine();sequence=[];cursor=0;
+ }
  function stop(){
-   stamp++;stopLine();sequence=[];cursor=0;clock=0;
+   stopAudio();clock=0;track=pageCue=null;pages=[];paint('');
  }
  function clear(){
    stop();request?.abort();request=null;
@@ -64,7 +130,7 @@ export function createVoice({$,get,save,speaking}){
    library=await index;
    if(selected!==item)return;
    if(!library){status.textContent='语音表不可用，请刷新重试';return}
-   scene=library[item.id];describe();
+   scene=library[item.id];describe();subtitle();
    if(!navigator.connection?.saveData)fetchPack();
  }
  function pauseScene(value){
@@ -82,7 +148,9 @@ export function createVoice({$,get,save,speaking}){
  }
  function tick(seconds){
    clock=seconds;
-   if(!ctx||paused||document.hidden)return;
+   if(paused||document.hidden)return;
+   subtitle();
+   if(!ctx)return;
    while(cursor<sequence.length&&sequence[cursor].at<=seconds+.002){
      const cue=sequence[cursor];
      if(!cue.done)break;
@@ -105,6 +173,7 @@ export function createVoice({$,get,save,speaking}){
  }
  async function action(name){
    stop();
+   track=name;
    if(!name||!toggle.checked)return;
    const serial=stamp;
    try{
@@ -137,7 +206,7 @@ export function createVoice({$,get,save,speaking}){
  toggle.onchange=()=>{
    save('voice',toggle.checked?'on':'off');
    if(toggle.checked)fetchPack();
-   else{stop();request?.abort();request=null;loading=null;pack=null}
+   else{stopAudio();request?.abort();request=null;loading=null;pack=null}
    describe();
  };
  document.addEventListener('visibilitychange',()=>pauseScene(paused));

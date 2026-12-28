@@ -6,15 +6,16 @@
   <meta name="theme-color" content="#212640">
   <title>Dadealbit Memorial_lobby</title>
   <link rel="icon" type="image/png" sizes="96x96" href="./icon.png">
-  <link rel="stylesheet" href="./style.css?v=ml6">
+  <link rel="stylesheet" href="./style.css?v=ml7">
   <script src="./spine.js" defer></script>
   <script src="../assets/pointer.js?v=2" defer></script>
-  <script src="./app.js?v=ml6" type="module"></script>
+  <script src="./app.js?v=ml7" type="module"></script>
 </head>
 
 <body>
 <canvas id="scene" tabindex="0" aria-keyshortcuts="Alt+W" aria-label="记忆大厅。轻点画面播放对话。按 Alt 加 W 或长按画面打开菜单；在头部拖动可以摸头。"></canvas>
 <canvas id="transition" hidden aria-hidden="true"></canvas>
+<div id="captions" role="status" aria-live="polite" aria-atomic="true" lang="zh-CN"></div>
 <div id="loading" class="sr" role="status"><span id="message">正在打开记忆大厅…</span></div>
 <dialog id="library" aria-labelledby="brand">
   <aside id="panel">
@@ -78,6 +79,11 @@
         <div class="row musicVolume"><label for="voiceVolume">人声</label>
           <input id="voiceVolume" type="range" min="0" max="100" value="78">
           <output id="voiceValue" for="voiceVolume">78%</output>
+        </div>
+        <div class="row subrow">
+          <label for="captionOn">中文字幕</label>
+          <small><a href="https://github.com/QuetzalSidera/StuArchive" rel="noopener noreferrer" target="_blank" title="Kivo Wiki 贡献者，经 StuArchive 整理，含分行和补译">Kivo · StuArchive</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer" title="字幕改编数据许可">CC BY-NC-SA 4.0</a></small>
+          <input id="captionOn" type="checkbox" checked>
         </div>
         <p id="voiceStatus" role="status">正在读取语音表…</p>
         <h3>背景音乐</h3>

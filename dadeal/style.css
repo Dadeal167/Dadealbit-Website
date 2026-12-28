@@ -245,3 +245,40 @@ input[type=checkbox]:checked::before{transform:translateX(16px)}
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
 
+
+/* At 2800 × 1260: x = 360, first centre y = 1070, next +86.
+   Keep the two line slots even for a single row. The incoming canvas
+   covers these along with the outgoing scene, below the menu. */
+#captions{
+  position:fixed;pointer-events:none;user-select:none;-webkit-user-select:none;
+  color:#fff;text-align:left;font-family:"YouYuan","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  font-weight:500;font-size:clamp(15px,min(4.13vh,2.33vw),72px);line-height:1.65;
+  left:max(env(safe-area-inset-left),6vw,min(12.86vw,50vw - 82.54vh));
+  right:max(5vw,env(safe-area-inset-right));height:3.3em;
+  bottom:max(env(safe-area-inset-bottom),15.08vh - 2.475em,1.6vh);
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;
+  -webkit-text-stroke:.078em #303844;paint-order:stroke fill;
+  text-shadow:0 .025em .055em #17243340;
+}
+#captions>div{position:relative;padding-left:1.31em;white-space:nowrap}
+#captions .dots{
+  display:inline-block;width:1em;color:transparent;-webkit-text-stroke:0;text-shadow:none;
+  background:radial-gradient(circle,#fff .053em,#303844 .076em .094em,transparent .118em) left center/33.333333% 100%;
+}
+#captions>div::before{
+  content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
+  width:1.015em;height:.098em;border-radius:1em;background:white;
+  border:.036em solid #303844;box-shadow:0 .025em .055em #17243340;
+}
+@supports not (paint-order:stroke fill){
+  #captions{-webkit-text-stroke:0;text-shadow:-1px 0 #303844,1px 0 #303844,0 1px #303844,0 -1px #303844}
+}
+@media (orientation:portrait){
+  #captions{font-weight:600;font-size:clamp(15px,4.2vw,30px);left:5vw;bottom:max(9vh,env(safe-area-inset-bottom))}
+}
+#musicPanel .subrow{min-height:36px;gap:8px}
+.subrow label{flex:none;font-weight:600}
+
+.subrow small{margin-right:auto;line-height:1.35}
+.subrow a{color:var(--muted);font-size:12px;text-underline-offset:3px}
+.subrow a:hover{color:var(--blue)}
