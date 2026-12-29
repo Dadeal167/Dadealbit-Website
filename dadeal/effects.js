@@ -1,4 +1,4 @@
-import {CHARACTERS, OfficialMikaHaloFX, OfficialSceneFX, URPPostProcessor, makeIdleWind} from './engine.js';
+import {CHARACTERS, OfficialMikaHaloFX, OfficialSceneFX, URPPostProcessor, makeIdleWind} from './engine.js?v=sky2';
 
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const fract=x=>x-Math.floor(x);
@@ -299,8 +299,8 @@ export class Lighting{
       draw(main,0,bgSplit-1,plate);
       if(this.particles){
         post.transferScene(true);
-        fx.renderBG(matrix,main.skeleton,true,plate);
-        post.transferScene(false,this.enabled&&cfg.ppv.night);
+        fx.renderBG(matrix,main.skeleton,true,plate,this.enabled&&cfg.ppv.night?post:null);
+        post.transferScene(false);
       }
       cursor=bgSplit;
     }

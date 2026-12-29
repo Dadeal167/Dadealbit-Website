@@ -334,7 +334,7 @@ const FS_STARLINE_MASKED = `
   uniform sampler2D u_main;
   uniform sampler2D u_mask;
   uniform vec4 u_color; // pow(startColor, 2.2) * material gain, colOverLife
-  uniform float u_mode; // 0 trail, 1 glow, 2 distant streak, 3 hot filament
+  uniform float u_mode; // 0 trail, 1 glow, 3 hot filament
   void main() {
     vec3 lin;
     if (u_mode < 0.5 || u_mode > 1.5) {
@@ -349,9 +349,6 @@ const FS_STARLINE_MASKED = `
         // A sub-streak near the tip, not a second bright segment mid-tail.
         lin *= (0.67 + 0.34 * smoothstep(0.74, 1.0, v_uv.x));
         lin *= 1.0 - smoothstep(0.948, 1.0, v_uv.x);
-      } else if (u_mode > 1.5) {
-        float y = (v_uv.y - 0.5) * 6.2;
-        lin *= exp(-y * y) * (1.0 - smoothstep(0.979, 1.0, v_uv.x));
       }
     } else {
       // test01d: Glow_Trail_01a + Gra_W_05Clamp. _RGBRGBA == 0 squares linear RGB.
@@ -1162,7 +1159,7 @@ class OfficialSceneFX {
 
     const bgEmitters = [];
     const fgEmitters = [];
-    const shootingStars = [], distantTrails = [];
+    const shootingStars = [];
 
     if (charId === "CH0069") {
       const rootFx = rawNodes.find(n => n.name === "FX_01 _S_02");
@@ -1232,36 +1229,35 @@ class OfficialSceneFX {
           trailLife: node.ps.colorOverLife, headLife: flare.ps.colorOverLife
         };
       };
-      const large = makeProfile(slow1), small = makeProfile(slow2);
-      // Prewarm the three near tracks at 1/3-cycle intervals. Entry heights
-      // are in All_Layer space; do not bake a screen size into their motion.
-      const tracks = [
-        { profile: large, lateral: 5.12, top: 9.63, speed: 12.6, key: 0 },
-        { profile: large, lateral: 2.92, top: 9.26, speed: 11.0, key: 0 },
-        { profile: small, lateral: -12.1, top: 5.45, speed: 16.0, key: 1 }
-      ];
-      tracks.forEach(({ profile, lateral, top, speed, key }, i) => {
-        shootingStars.push({
-          ...profile, lateral, top, speed, key, lane: lateral,
-          age: 7.30 - i * profile.dur / tracks.length
-        });
-      });
-
-      // The JSON burst pairs omit repeatInterval. The _03 prefab repeats
-      // slow_1 at 0.45 s, slow_2 at 0.35 s. Resolve these as faint distant
-      // trails rather than respawning the three foreground flares.
-      for (const [profile, interval, lanes] of [
-        [large, 0.45, [9.0, -6.7, 7.28, -10.26, 6.5]],
-        [small, 0.35, [-12.8, 5.05, 5.12, 7.83, -14.55, -7.65]]
-      ]) {
-        for (let i = 0; i < lanes.length; i++) {
-          distantTrails.push({
-            ...profile, dur: interval * lanes.length, age: interval * (i + 0.4),
-            lateral: lanes[i], lane: lanes[i], key: i === 0 || i === 1 || i === 4 ? 1 : 0,
-            speed: 10.5 + (i % 3) * 2.55
-          });
+      // Use both prewarmed _03 burst trains. Instantiate a whole 10 s cycle,
+      // not a fixed number of heads pinned in front of the camera. Only the
+      // portion actually crossing the sky is submitted to WebGL.
+      let stream = 29403;
+      const randomStar = () => {
+        stream = (Math.imul(stream, 1664525) + 1013904223) >>> 0;
+        return stream / 4294967296;
+      };
+      // The clip has more thin trails than near flares. These are births
+      // per cycle, not a simultaneous count: the two sky windows average
+      // about two visible streaks including tails, with short quiet gaps.
+      for (const [node, count] of [[slow1, 17], [slow2, 27]]) {
+        const profile = makeProfile(node);
+        const step = profile.dur / count;
+        const spawn = star => {
+          const arc = randomStar() * (2 * Math.PI);
+          star.lateral = Math.cos(arc) * node.ps.shape.r;
+          // Calibrated in All_Layer units/sec, independent of screen resolution.
+          // The reference spans ~360–775 px/s (P10–90) at 960×432.
+          star.speed = 11.45 + randomStar() * 18.85;
+          star.key = randomStar() < 0.51 ? 0 : 1;
+        };
+        for (let i = 0; i < count; ++i) {
+          const star = { ...profile, spawn, age: (i + randomStar()) * step };
+          spawn(star);
+          shootingStars.push(star);
         }
       }
+
 
       // 2. FX_B_sea & FX_B_sea_1 (mounted on Spine bone BG_B -> BG pass behind Mika)
       for (const parentName of ["FX_B_sea_1", "FX_B_sea"]) {
@@ -1371,7 +1367,7 @@ class OfficialSceneFX {
       em.basis = [x, y, xx - x, xy - y, yx - x, yy - y];
     }
 
-    return { charId, textures, starMeshes, bgEmitters, fgEmitters, shootingStars, distantTrails, rand, evalRange };
+    return { charId, textures, starMeshes, bgEmitters, fgEmitters, shootingStars, rand, evalRange };
   }
 
   _spawnBillboardParticle(em, rand, prewarm, index = 0) {
@@ -1440,14 +1436,11 @@ class OfficialSceneFX {
       }
     }
 
-    for (const group of [a.shootingStars, a.distantTrails]) {
-      for (const ss of group) {
-        ss.age += dt;
-        if (ss.age < ss.dur) continue;
+    for (const ss of a.shootingStars) {
+      ss.age += dt;
+      if (ss.age >= ss.dur) {
         ss.age %= ss.dur;
-        ss.lateral = ss.lane + (a.rand() - 0.5) * (group === a.distantTrails ? 3.6 : 1.65);
-        ss.speed = 10.5 + a.rand() * 6.0;
-        ss.key = a.rand() < 0.57 ? 0 : 1;
+        ss.spawn(ss);
       }
     }
   }
@@ -1598,9 +1591,6 @@ class OfficialSceneFX {
     gl.disable(gl.CULL_FACE);
     gl.blendFunc(gl.ONE, gl.ONE);
 
-    // Intersect each prefab flight axis with the local sky at the head height.
-    const trackX = (ss, y) => ss.pos[0] + ss.dirX[0] * ss.lateral +
-      (y - ss.pos[1] - ss.dirX[1] * ss.lateral) * ss.dirZ[0] / ss.dirZ[1];
     const p = this.progStarline;
     const bindTrail = (main, mask, mode) => {
       gl.useProgram(p.program);
@@ -1608,55 +1598,49 @@ class OfficialSceneFX {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mask); gl.uniform1i(p.u_mask, 1);
       gl.uniform1f(p.u_mode, mode);
     };
-    bindTrail(tTrail, tGrad, 2.0);
-    for (const ss of a.distantTrails) {
-      const t = ss.age / ss.dur;
-      const y = 10.0 + ss.dirZ[1] * ss.age * ss.speed * 0.68;
-      const fade = Math.min(1.0, t * 6.0, (1.0 - t) * 4.0);
-      const s = ss.smallMesh ? 1.6 : 1.0;
-      gl.uniform4f(p.u_color, ...ss.trail[ss.key], fade * (ss.key ? 0.046 : 0.48));
-      drawStarMesh(mA, ss, trackX(ss, y), y, p, 1.85 * s, 0.82 * s);
-    }
-
     for (const ss of a.shootingStars) {
       if (ss.age >= ss.life) continue;
-      // Project the distant sky layer separately from particle dimensions.
-      // Let the authored fade run as the head leaves the visible sky.
-      const age = ss.age / ss.life;
-      const ramp = Math.min(1.0, ss.age / 0.55);
-      const t = Math.max(0.0, 1.0 - (1.0 - age) * 6.0);
-      const trailLife = ramp * this._evalGradAlpha(ss.trailLife, t);
-      const headLife = ramp * this._evalGradAlpha(ss.headLife, t);
-      const y = ss.top + ss.dirZ[1] * ss.speed * ss.age * 0.15;
-      const x = trackX(ss, y);
-      const s = ss.smallMesh ? 1.65 : 1.0;
+      // Keep the source radius, tilt, and 4.6:2.4 size ratio in scene space.
+      // Remove the old artificial 0.15× slowdown and the enlarged far cards.
+      const distance = ss.speed * ss.age;
+      const y = ss.pos[1] + ss.dirX[1] * ss.lateral + ss.dirZ[1] * distance;
+      if (y > 11.0) continue;
+      const x = ss.pos[0] + ss.dirX[0] * ss.lateral + ss.dirZ[0] * distance;
+      // Fade at the sloping sea line, not at a fixed pixel coordinate.
+      const altitude = y + 3.0 - 0.105 * x;
+      if (altitude <= -1.5) continue;
+      const t = ss.age / ss.life;
+      const trailLife = Math.min(1, (altitude + 1.5) / 2.4) * this._evalGradAlpha(ss.trailLife, t);
+      const headLife = Math.min(1, Math.max(0, (altitude + 0.2) / 1.5)) * this._evalGradAlpha(ss.headLife, t);
+      const s = ss.smallMesh ? 1.0 : 1.04;
+
 
       // test01a: full-length colored tail and its short, hot central filament.
       bindTrail(tTrail, tGrad, 0.0);
-      gl.uniform4f(p.u_color, ...ss.trail[ss.key], trailLife * (ss.key ? 0.18 : 0.79));
-      drawStarMesh(mA, ss, x, y, p, 2.04 * s, 0.85 * s);
+      gl.uniform4f(p.u_color, ...ss.trail[ss.key], trailLife * (ss.key ? 0.26 : 1.24));
+      drawStarMesh(mA, ss, x, y, p, 1.18 * s, 0.95 * s);
       if (ss.key === 1) {
         // Cyan scatter at the cool end of the blue trail.
-        gl.uniform4f(p.u_color, 0.12, 0.20, 0.129, trailLife);
-        drawStarMesh(mA, ss, x, y, p, 2.34 * s, 0.81 * s);
+        gl.uniform4f(p.u_color, 0.082, 0.161, 0.114, trailLife);
+        drawStarMesh(mA, ss, x, y, p, 1.24 * s, 0.89 * s);
       }
       gl.uniform1f(p.u_mode, 3.0);
-      if (ss.key === 1) gl.uniform4f(p.u_color, 0.93, 0.98, 1.0, headLife);
-      else gl.uniform4f(p.u_color, 0.70, 0.76, 0.52, headLife);
-      const reach = ss.key === 1 ? 0.34 : 0.23;
-      drawStarMesh(mA, ss, x, y, p, 1.28 * s, reach * s, -0.009 * s);
+      if (ss.key === 1) gl.uniform4f(p.u_color, 0.74, 0.86, 1.0, headLife);
+      else gl.uniform4f(p.u_color, 0.83, 0.77, 0.56, headLife);
+      const reach = ss.key === 1 ? 0.18 : 0.16;
+      drawStarMesh(mA, ss, x, y, p, 0.74 * s, reach * s, -0.009 * s);
 
       // test01d: align the bright lobe of the -6x UV window with the head,
       // then apply the original negative axial pivot in particle units.
       bindTrail(tGlow, tMask, 1.0);
-      gl.uniform4f(p.u_color, ...ss.glow[ss.key], headLife * 0.48);
+      gl.uniform4f(p.u_color, ...ss.glow[ss.key], headLife * 0.36);
       const lobe = (1.0 - (5.9 - 0.32) / 6.0) * -tip;
-      drawStarMesh(mD, ss, x, y, p, 2.22 * s, 1.35 * s, (lobe * 1.35 + ss.pivotY) * s);
+      drawStarMesh(mD, ss, x, y, p, 1.14 * s, 0.71 * s, (lobe * 0.71 + ss.pivotY) * s);
       // Low-frequency scatter from the same glow texture. Keep it on the
       // masked lobe, not a screen-space disk attached to a fixed pixel.
-      if (ss.key === 0) gl.uniform4f(p.u_color, 0.244 + 0.39 * age * age * age, 0.048 + 0.03 * age * age, 0.005, headLife);
-      else gl.uniform4f(p.u_color, 0.078, 0.141, 0.091, headLife);
-      drawStarMesh(mD, ss, x, y, p, 2.85 * s, 1.4 * s, (lobe * 1.4 + ss.pivotY) * s);
+      if (ss.key === 0) gl.uniform4f(p.u_color, 0.192, 0.035, 0.005, headLife);
+      else gl.uniform4f(p.u_color, 0.056, 0.091, 0.080, headLife);
+      drawStarMesh(mD, ss, x, y, p, 1.52 * s, 0.78 * s, (lobe * 0.78 + ss.pivotY) * s);
 
       // test01b: alpha-masked four-point flare, registered on the same tip.
       const b = this.progAdd;
@@ -1666,17 +1650,20 @@ class OfficialSceneFX {
       gl.uniform1f(b.u_mode, 1.0);
       gl.uniform1f(b.u_floor, 0.0);
       gl.disableVertexAttribArray(b.a_color);
-      gl.vertexAttrib4f(b.a_color, ...ss.flare[ss.key], headLife);
-      // A slight increase in angular size as the flare approaches the horizon.
-      const flareScale = s * (1.91 + 0.83 * age * age * age) * (ss.smallMesh ? 1.175 : 1.0);
+      gl.vertexAttrib4f(b.a_color, ...ss.flare[ss.key], 2.1 * headLife);
+      // Keep the four-point star separate from the narrow luminous core.
+      const flareScale = ss.smallMesh ? 0.74 : 0.86;
       drawStarMesh(mB, ss, x, y, b, flareScale, flareScale);
     }
   }
 
-  renderBG(mvp, skeleton, enabled, plateMvp = mvp) {
+  renderBG(mvp, skeleton, enabled, plateMvp = mvp, skyPost = null) {
     if (!enabled || !this.active) return;
-    this._renderShootingStars(mvp, skeleton);
     this._renderEmitterList(this.active.bgEmitters, plateMvp, skeleton);
+    // Keep sea bokeh defocused; add thin trails afterwards at full resolution.
+    // Both layers still go through the same linear blend, Bloom and grading.
+    if (skyPost) skyPost.softenSky();
+    this._renderShootingStars(mvp, skeleton);
     this._restoreGL();
   }
 
@@ -1840,22 +1827,30 @@ class URPPostProcessor {
     if (prog.u_texel) gl.uniform2f(prog.u_texel, 1 / src.w, 1 / src.h);
   }
 
+  softenSky() {
+    // Reuse the existing first Bloom target before the pyramid is built.
+    const gl = this.gl, down = this.progDown, up = this.progTransfer;
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+    this._pass(down, this.linearRT, this.down[0]);
+    const step = Math.max(0.5, this.h * 0.00152);
+    gl.uniform2f(down.u_texel, step / this.w, step / this.h);
+    gl.uniform1f(down.u_prefilter, -1.0);
+    this._drawFSQuad(down);
+    this._pass(up, this.down[0], this.linearRT);
+    gl.uniform1f(up.u_exponent, 1.0);
+    gl.uniform2f(up.u_footprint, 0.0, 0.0);
+    this._drawFSQuad(up);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
+
   transferScene(toLinear, soften = false) {
     const gl = this.gl, p = this.progTransfer;
     gl.disable(gl.BLEND);
     gl.disable(gl.CULL_FACE);
-    let source = toLinear ? this.sceneRT : this.linearRT;
-    if (soften && !toLinear) {
-      // The sky is out of focus. Reuse the half-resolution target before
-      // Bloom, filtering linear light without thresholding the background.
-      const down = this.progDown;
-      this._pass(down, source, this.down[0]);
-      const step = Math.max(0.5, this.h * 0.00152);
-      gl.uniform2f(down.u_texel, step / this.w, step / this.h);
-      gl.uniform1f(down.u_prefilter, -1.0);
-      this._drawFSQuad(down);
-      source = this.down[0];
-    }
+    if (soften && !toLinear) this.softenSky();
+    const source = toLinear ? this.sceneRT : this.linearRT;
     this._pass(p, source, toLinear ? this.linearRT : this.sceneRT);
     gl.uniform1f(p.u_exponent, toLinear ? 2.2 : 1.0 / 2.2);
     // One small reconstruction footprint for thin foreground outlines.
