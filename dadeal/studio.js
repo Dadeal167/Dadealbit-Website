@@ -1,7 +1,8 @@
 // Unified 3-branch studio controller: 记忆大厅 (lobby) | 2D 立绘 (spr) | 3D 模型 (3d)
 // Supports full student roster search/filtering, weapons, 3D interactive cafe furniture, and multi-character combos.
-import {resourceURL} from './resource-base.js?v=web3d2';
-import {StudioSprViewer} from './viewerspr.js?v=web3d2';
+import {resourceURL} from './resource-base.js?v=web3d3';
+import {StudioSprViewer} from './viewerspr.js?v=web3d3';
+import {createStudioBg} from './studio-bg.js?v=web3d3';
 
 export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu, getCurrentLobby, selectLobbyById, setLobbySuspended}) {
   const stage = $('studioStage');
@@ -60,12 +61,12 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
   let pickerQuery = '';
   let pickerSchool = '';
 
-  function applyThemeBg(th) {
-    if (!th) return;
-    stage.style.background = `radial-gradient(circle at 50% 34%, ${th.top} 0%, ${th.bottom} 100%)`;
-    stage.dataset.dark = th.name === '星幕夜' ? '1' : '0';
-    themeBtn.textContent = '背景 · ' + th.name;
-  }
+  const studioBg = createStudioBg({
+    $,
+    toast,
+    getViewer3d: () => viewer3d,
+    closePicker: () => closePicker(),
+  });
 
   function loadCatalog() {
     if (catalog) return Promise.resolve(catalog);
@@ -191,9 +192,8 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
 
   async function ensure3D() {
     if (viewer3d) return viewer3d;
-    const {Studio3DViewer} = await import('./viewer3d.js?v=web3d1');
+    const {Studio3DViewer} = await import('./viewer3d.js?v=web3d3');
     viewer3d = new Studio3DViewer(canvas3d, {
-      onTheme: applyThemeBg,
       onLoading: (on, msg) => {
         if (branch !== '3d') return;
         $('loading').hidden = !on;
@@ -231,7 +231,6 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
   function ensureSpr() {
     if (viewerSpr) return viewerSpr;
     viewerSpr = new StudioSprViewer(canvasSpr, {
-      onTheme: applyThemeBg,
       onLoading: (on, msg) => {
         if (branch !== 'spr') return;
         $('loading').hidden = !on;
@@ -310,6 +309,7 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
 
   function openPicker(forceTab = null) {
     if (!catalog) return;
+    studioBg.closePanel();
     if (forceTab) {
       pickerTab = forceTab;
     } else if (branch === '3d' && !['all', 'combos', 'furniture'].includes(pickerTab)) {
@@ -604,6 +604,7 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
 
     if (branch === 'lobby') {
       stopStudioVoice();
+      studioBg.setBranch('lobby');
       viewer3d?.stop();
       viewerSpr?.stop();
       stage.hidden = true;
@@ -627,6 +628,7 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
     ctrlSpr.hidden = branch !== 'spr';
     canvas3d.hidden = branch !== '3d';
     canvasSpr.hidden = branch !== 'spr';
+    studioBg.setBranch(branch);
 
     try {
       const cat = await loadCatalog();
@@ -636,7 +638,7 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
         loadStudioVoices();
         const v = await ensure3D();
         if (branch !== '3d') return;
-        applyThemeBg(v.getTheme());
+        studioBg.sync3dFloor();
         v.start();
 
         if (preferredCombo) {
@@ -660,7 +662,6 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
         stopStudioVoice();
         viewer3d?.stop();
         const v = ensureSpr();
-        applyThemeBg(v.getTheme());
         v.start();
 
         const curLobby = getCurrentLobby();
@@ -747,15 +748,14 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
   pauseSprBtn.onclick = () => viewerSpr?.setPaused(!viewerSpr.paused);
 
   themeBtn.onclick = () => {
-    if (branch === '3d') viewer3d?.cycleTheme();
-    else if (branch === 'spr') viewerSpr?.cycleTheme();
+    studioBg.togglePanel();
   };
   resetBtn.onclick = () => {
     if (branch === '3d') viewer3d?.resetCamera();
     else if (branch === 'spr') viewerSpr?.resetCamera();
     toast('已恢复默认镜头');
   };
-  menuBtn.onclick = () => { closePicker(); openMenu(); };
+  menuBtn.onclick = () => { closePicker(); studioBg.closePanel(); openMenu(); };
 
   function initialRoute() {
     const params = new URLSearchParams(location.search);

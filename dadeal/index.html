@@ -8,10 +8,10 @@
   <link rel="icon" type="image/png" sizes="96x96" href="./icon.png">
   <link rel="stylesheet" href="https://fontsapi.zeoseven.com/989/main/result.css" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fontsapi.zeoseven.com/83/main/result.css" crossorigin="anonymous">
-  <link rel="stylesheet" href="./style.css?v=web3d2">
+  <link rel="stylesheet" href="./style.css?v=web3d3">
   <script src="./spine.js" defer></script>
   <script src="../assets/pointer.js?v=2" defer></script>
-  <script src="./app.js?v=web3d2" type="module"></script>
+  <script src="./app.js?v=web3d3" type="module"></script>
 </head>
 
 <body>
@@ -19,6 +19,11 @@
 <canvas id="transition" hidden aria-hidden="true"></canvas>
 <div id="captions" role="status" aria-live="polite" aria-atomic="true" lang="zh-CN"></div>
 <section id="studioStage" hidden aria-label="2D立绘与3D模型展馆">
+  <div id="studioBgLayer" aria-hidden="true">
+    <img id="studioBgImg" alt="" decoding="async">
+    <div id="studioBgShade"></div>
+  </div>
+  <div id="studioDropHint" hidden aria-hidden="true"><span>松开鼠标 · 设为当前自定义背景图</span></div>
   <canvas id="model3dCanvas" hidden aria-label="3D Q版模型视图"></canvas>
   <canvas id="sprCanvas" hidden aria-label="2D Spine 立绘视图"></canvas>
   <header id="studioTop">
@@ -34,7 +39,7 @@
       <button id="studioComboBtn" hidden title="多人家具互动与联动胜利合演">多人联动</button>
     </div>
     <div id="studioActions">
-      <button id="studioTheme" title="切换展台背景">背景 · 晨光蓝</button>
+      <button id="studioTheme" aria-expanded="false" aria-controls="studioBgPanel" title="更换背景（官方背景 / 自定义图片 / 纯色）">背景 · 晨光蓝</button>
       <button id="studioReset" title="恢复默认镜头">重置镜头</button>
       <button id="studioMenuBtn" title="打开记忆大厅与声音菜单 (Alt+W)">菜单</button>
     </div>
@@ -49,6 +54,84 @@
     <nav id="studioPickerTabs" aria-label="分类"></nav>
     <div id="studioPickerList" role="listbox"></div>
     <div class="pickerFoot"><span id="studioPickerCount"></span><button id="studioPickerReset">清空筛选</button></div>
+  </aside>
+  <aside id="studioBgPanel" hidden aria-label="背景设置">
+    <div class="bgPanelHead">
+      <strong id="bgPanelTitle">背景设置</strong>
+      <nav id="bgPanelTabs" aria-label="背景模式"></nav>
+      <button id="bgPanelClose" title="关闭背景面板">✕</button>
+    </div>
+    <div id="bgPaneOfficial" class="bgPane" hidden>
+      <div class="bgSearchRow">
+        <input type="search" id="bgOfficialSearch" placeholder="搜索场景/学园/昼夜/CG（如：教室 夜晚、夏莱、海滩、圣三一）…" autocomplete="off">
+        <button type="button" id="bgOfficialRandom" title="从当前筛选中随机换一张背景">随机</button>
+      </div>
+      <nav id="bgOfficialCats" class="bgCatRow" aria-label="官方背景分类"></nav>
+      <div id="bgOfficialAdjust" class="bgInlineAdjust" hidden>
+        <button type="button" data-oa="fit">铺满画面</button>
+        <label><span>模糊</span><input type="range" data-oa="blur" min="0" max="24" value="0"><output data-oa="blurVal">0px</output></label>
+        <label><span>压暗</span><input type="range" data-oa="dim" min="0" max="75" value="0"><output data-oa="dimVal">0%</output></label>
+        <button type="button" data-oa="vignette">暗角</button>
+      </div>
+      <div id="bgOfficialGrid" class="bgOfficialGrid" role="listbox"></div>
+      <div class="pickerFoot"><span id="bgOfficialCount"></span><button type="button" id="bgOfficialResetFilter">清空筛选</button></div>
+    </div>
+    <div id="bgPaneCustom" class="bgPane" hidden>
+      <input type="file" id="bgCustomFile" accept="image/*" hidden>
+      <div id="bgCustomDropzone" class="bgDropzone" role="button" tabindex="0">
+        <div id="bgCustomPreview" class="bgCustomPreview" hidden>
+          <img id="bgCustomPreviewImg" alt="当前自定义背景预览">
+          <span id="bgCustomFileName"></span>
+        </div>
+        <div class="bgDropActions">
+          <button type="button" id="bgCustomChooseBtn" class="studioPrimary">选择本地图片</button>
+          <button type="button" id="bgCustomClearImgBtn" hidden>清除图片</button>
+        </div>
+        <p class="bgDropTip">支持 PNG / JPG / WebP / GIF，也可直接拖拽图片到画面或按 Ctrl+V 粘贴，刷新自动保留。</p>
+      </div>
+      <div class="bgSection">
+        <div class="bgSectionTitle">自定义纯色</div>
+        <div class="bgColorRow">
+          <input type="color" id="bgCustomColor" value="#1e2c4b" aria-label="选择自定义背景颜色">
+          <input type="text" id="bgCustomHex" value="#1E2C4B" maxlength="7" aria-label="十六进制色值" spellcheck="false">
+          <div id="bgCustomSwatches" class="bgSwatches"></div>
+        </div>
+      </div>
+      <div class="bgSection">
+        <div class="bgSectionTitle">画面调节</div>
+        <div class="bgCtrlRow">
+          <span>图片填充</span>
+          <div class="bgSeg">
+            <button type="button" id="bgFitCover" class="chosen">铺满画面</button>
+            <button type="button" id="bgFitContain">完整适应</button>
+          </div>
+        </div>
+        <div class="bgCtrlRow">
+          <label for="bgBlur">背景模糊</label>
+          <input type="range" id="bgBlur" min="0" max="24" value="0">
+          <output id="bgBlurVal" for="bgBlur">0px</output>
+        </div>
+        <div class="bgCtrlRow">
+          <label for="bgDim">背景压暗</label>
+          <input type="range" id="bgDim" min="0" max="75" value="0">
+          <output id="bgDimVal" for="bgDim">0%</output>
+        </div>
+        <label class="bgCtrlRow">
+          <span>柔和暗角</span>
+          <input type="checkbox" id="bgVignette">
+        </label>
+        <label class="bgCtrlRow" id="bgFloorRingRow" hidden>
+          <span>显示底座光环</span>
+          <input type="checkbox" id="bgFloorRing" checked>
+        </label>
+      </div>
+      <div class="bgFootActions">
+        <button type="button" id="bgResetAll">恢复默认背景</button>
+      </div>
+    </div>
+    <div id="bgPanePreset" class="bgPane" hidden>
+      <div id="bgPresetGrid" class="bgPresetGrid"></div>
+    </div>
   </aside>
   <footer id="studioDock">
     <div id="studioControls3d" hidden>

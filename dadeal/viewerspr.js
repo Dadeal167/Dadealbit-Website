@@ -1,4 +1,4 @@
-import {sprURL} from './resource-base.js?v=web3d2';
+import {sprURL} from './resource-base.js?v=web3d3';
 // Spine 4.2 WebGL 2D Standing Portrait (*_spr) Viewer for Blue Archive characters.
 // Reuses the global window.spine loaded from ./spine.js (zero extra runtime).
 

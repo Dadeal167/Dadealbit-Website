@@ -1,7 +1,7 @@
 import {createVoice} from './voice.js?v=ml11';
 import {createMusic} from './music.js?v=ml10';
 import {Viewer} from "./viewer.js?v=ml6";
-import {createStudio} from './studio.js?v=web3d2';
+import {createStudio} from './studio.js?v=web3d3';
 
 const $=id=>document.getElementById(id);
 const icons={

@@ -1,4 +1,4 @@
-import {resourceURL} from './resource-base.js?v=web3d1';
+import {resourceURL} from './resource-base.js?v=web3d3';
 // Three.js interactive 3D chibi (SD) viewer with authentic Blue Archive anime cel shading,
 // official OL smooth-normal inverted-hull ink outlines, weapon toggle, dynamic 3D furniture,
 // multi-character combo stage (furniture & victory interactions), and real 3D Halos + FX.
@@ -1122,6 +1122,7 @@ export class Studio3DViewer {
     };
     this.haloTimeUniform = {value: 0};
     this.themeIndex = 0;
+    this.floorRingEnabled = true;
 
     this.dummyWhite = makeDummyWhiteTex();
     this.dummyBlack = makeDummyBlackTex();
@@ -1359,6 +1360,21 @@ export class Studio3DViewer {
     this.ringMat.color.set(th.floor);
     this.dirty = true;
     this.cb.onTheme?.(th);
+  }
+
+  setRingColor(color) {
+    if (!color || !this.ringMat) return;
+    this.ringMat.color.set(color);
+    this.dirty = true;
+  }
+
+  setFloorRingEnabled(v) {
+    this.floorRingEnabled = !!v;
+    const soloNoFurn = !this.activeCombo && !this.furniture && this.actors.length === 1;
+    if (this.floorRing) {
+      this.floorRing.visible = this.floorRingEnabled && soloNoFurn;
+    }
+    this.dirty = true;
   }
 
   resize() {
@@ -2915,7 +2931,7 @@ export class Studio3DViewer {
       this._disposeCurrent();
       this.actors = [actor];
       this.modelPivot.add(actor.container);
-      this.floorRing.visible = true;
+      this.floorRing.visible = this.floorRingEnabled;
 
       actor.mixer.addEventListener('finished', () => {
         if (this.pickupHeld || this.activeCombo) return;
@@ -3128,7 +3144,7 @@ export class Studio3DViewer {
       this.cb.onLoading?.(false);
       if (hadFurn) {
         this._disposeFurniture();
-        this.floorRing.visible = true;
+        this.floorRing.visible = this.floorRingEnabled;
       }
       this._playOnActor(a, clipName, !isOneShot, hadFurn || this.paused ? 0 : fadeSec);
       if (hadFurn || this.paused) {
