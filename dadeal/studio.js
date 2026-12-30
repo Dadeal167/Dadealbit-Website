@@ -1,8 +1,12 @@
-import {resourceURL} from './resource-base.js?v=web3d1';
+// Unified 3-branch studio controller: 记忆大厅 (lobby) | 2D 立绘 (spr) | 3D 模型 (3d)
+// Supports full student roster search/filtering, weapons, 3D interactive cafe furniture, and multi-character combos.
+import {resourceURL} from './resource-base.js?v=web3d2';
+import {StudioSprViewer} from './viewerspr.js?v=web3d2';
 
 export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu, getCurrentLobby, selectLobbyById, setLobbySuspended}) {
   const stage = $('studioStage');
   const canvas3d = $('model3dCanvas');
+  const canvasSpr = $('sprCanvas');
   const prevBtn = $('studioPrevBtn');
   const pickBtn = $('studioPickBtn');
   const nextBtn = $('studioNextBtn');
@@ -18,7 +22,9 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
   const pickerReset = $('studioPickerReset');
 
   const animList = $('animList');
+  const exprList = $('exprList');
   const ctrl3d = $('studioControls3d');
+  const ctrlSpr = $('studioControlsSpr');
   const pickupBtn = $('pickupBtn');
   const voiceBtn = $('studioVoiceBtn');
   const outlineBtn = $('outlineBtn');
@@ -26,6 +32,8 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
   const autoRotateBtn = $('autoRotateBtn');
   const pause3dBtn = $('pause3dBtn');
   const replayComboBtn = $('replayComboBtn');
+  const blinkBtn = $('blinkBtn');
+  const pauseSprBtn = $('pauseSprBtn');
   const themeBtn = $('studioTheme');
   const resetBtn = $('studioReset');
   const menuBtn = $('studioMenuBtn');
@@ -40,13 +48,15 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
   let lastVoiceUrl = null;
   const voiceCursor = new Map();
   let char3dMap = new Map();
-  let branch = 'lobby';
+  let branch = 'lobby'; // 'lobby' | 'spr' | '3d'
   let lobbyTitle = document.title;
   let viewer3d = null;
+  let viewerSpr = null;
   let active3dId = null;
   let activeComboId = null;
+  let activeSprId = null;
 
-  let pickerTab = 'all';
+  let pickerTab = 'all'; // 3d: 'all' | 'combos' | 'furniture'; spr: 'student' | 'story' | 'all'
   let pickerQuery = '';
   let pickerSchool = '';
 
@@ -60,7 +70,7 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
   function loadCatalog() {
     if (catalog) return Promise.resolve(catalog);
     if (!catalogPromise) {
-      catalogPromise = fetch('./studio-catalog.json?v=web3d1')
+      catalogPromise = fetch('./studio-catalog.json?v=web3d2')
         .then(r => {
           if (!r.ok) throw new Error('无法载入展馆目录');
           return r.json();
@@ -218,6 +228,26 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
     return viewer3d;
   }
 
+  function ensureSpr() {
+    if (viewerSpr) return viewerSpr;
+    viewerSpr = new StudioSprViewer(canvasSpr, {
+      onTheme: applyThemeBg,
+      onLoading: (on, msg) => {
+        if (branch !== 'spr') return;
+        $('loading').hidden = !on;
+        if (msg) $('message').textContent = msg;
+      },
+      onLoaded: (item, exprs) => {
+        activeSprId = item.id;
+        renderTopBar();
+        renderExprs(exprs);
+        syncSprState();
+      },
+      onState: syncSprState,
+    });
+    return viewerSpr;
+  }
+
   function updateBranchButtons() {
     document.querySelectorAll('[data-branch]').forEach(btn => {
       const on = btn.dataset.branch === branch;
@@ -229,8 +259,8 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
   function syncUrl() {
     try {
       const u = new URL(location.href);
-      if (/\/3d\/?$/i.test(u.pathname)) {
-        u.pathname = u.pathname.replace(/\/3d\/?$/i, '/');
+      if (/\/(3d|spr)\/?$/i.test(u.pathname)) {
+        u.pathname = u.pathname.replace(/\/(3d|spr)\/?$/i, '/');
       }
       if (branch === 'lobby') {
         u.searchParams.delete('mode');
@@ -243,7 +273,7 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
           u.searchParams.delete('id');
         } else {
           u.searchParams.delete('combo');
-          const curId = active3dId;
+          const curId = branch === '3d' ? active3dId : activeSprId;
           if (curId) u.searchParams.set('id', curId);
         }
       }
@@ -269,6 +299,12 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
         pickBtn.textContent = item ? `${item.actor} · ${item.label} ▾ (${total})` : `选择角色 (${total}) ▾`;
         notice.textContent = `左键按住角色直接拎起 · 轻点互动 · 中键拖动平移 · 空白拖拽旋转 · 滚轮缩放`;
       }
+    } else {
+      comboBtn.hidden = true;
+      const list = catalog.spr || [];
+      const item = list.find(x => x.id === activeSprId);
+      pickBtn.textContent = item ? `${item.actor} · ${item.label} ▾ (${list.length})` : `选择立绘 (${list.length}) ▾`;
+      notice.textContent = `全角色 2D 立绘 · 共 ${list.length} 套（拖拽平移 · 滚轮缩放 · 底部切换全部官方差分表情）`;
     }
   }
 
@@ -278,6 +314,8 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
       pickerTab = forceTab;
     } else if (branch === '3d' && !['all', 'combos', 'furniture'].includes(pickerTab)) {
       pickerTab = activeComboId ? 'combos' : 'all';
+    } else if (branch === 'spr' && !['student', 'story', 'all'].includes(pickerTab)) {
+      pickerTab = 'student';
     }
     populateSchoolFilter();
     renderPickerTabs();
@@ -293,7 +331,7 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
   }
 
   function populateSchoolFilter() {
-    const list = catalog?.models3d || [];
+    const list = branch === '3d' ? (catalog?.models3d || []) : (catalog?.spr || []);
     const schools = [...new Set(list.map(x => x.school).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
     const cur = pickerSchool;
     schoolSelect.replaceChildren(
@@ -306,10 +344,16 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
   }
 
   function renderPickerTabs() {
-    const defs = [
+    const defs = branch === '3d'
+      ? [
           {id: 'all', label: `全部学生 (${catalog.models3d.length})`},
           {id: 'combos', label: `多人联动 (${(catalog.combos || []).length})`},
           {id: 'furniture', label: `有家具互动 (${catalog.models3d.filter(x => (x.animations || []).some(a => a.furnitureId)).length})`},
+        ]
+      : [
+          {id: 'student', label: `实装学生 (${catalog.spr.filter(x => x.category !== 'story').length})`},
+          {id: 'story', label: `剧情/差分/NPC (${catalog.spr.filter(x => x.category === 'story').length})`},
+          {id: 'all', label: `全部 (${catalog.spr.length})`},
         ];
     pickerTabs.replaceChildren(
       ...defs.map(d => {
@@ -330,10 +374,14 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
   function getFilteredSoloList() {
     if (!catalog) return [];
     const q = pickerQuery.trim().toLowerCase();
-    const list = catalog.models3d;
+    const list = branch === '3d' ? catalog.models3d : catalog.spr;
     return list.filter(x => {
       if (branch === '3d' && pickerTab === 'furniture') {
         if (!(x.animations || []).some(a => a.furnitureId)) return false;
+      }
+      if (branch === 'spr') {
+        if (pickerTab === 'student' && x.category === 'story') return false;
+        if (pickerTab === 'story' && x.category !== 'story') return false;
       }
       if (pickerSchool && x.school !== pickerSchool) return false;
       if (q) {
@@ -367,7 +415,7 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
     }
 
     const items = getFilteredSoloList();
-    const curId = activeComboId ? null : active3dId;
+    const curId = branch === '3d' ? (activeComboId ? null : active3dId) : activeSprId;
     pickerCount.textContent = `显示 ${items.length} 项`;
     const frag = document.createDocumentFragment();
     for (const item of items) {
@@ -425,6 +473,19 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
     );
   }
 
+  function renderExprs(exprs) {
+    exprList.replaceChildren(
+      ...exprs.map(name => {
+        const b = document.createElement('button');
+        b.className = 'studioChip exprChip';
+        b.dataset.expr = name;
+        b.textContent = name;
+        b.onclick = () => viewerSpr?.setExpression(name);
+        return b;
+      })
+    );
+  }
+
   function sync3dState() {
     if (!viewer3d) return;
     for (const b of animList.children) {
@@ -442,6 +503,17 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
     syncUrl();
   }
 
+  function syncSprState() {
+    if (!viewerSpr) return;
+    for (const b of exprList.children) {
+      b.classList.toggle('chosen', b.dataset.expr === viewerSpr.currentExpr);
+    }
+    blinkBtn.classList.toggle('chosen', viewerSpr.blinkEnabled);
+    blinkBtn.setAttribute('aria-pressed', String(viewerSpr.blinkEnabled));
+    pauseSprBtn.textContent = viewerSpr.paused ? '继续' : '暂停';
+    syncUrl();
+  }
+
   async function selectItem(item) {
     if (!item) return;
     try {
@@ -450,12 +522,18 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
         await v.load(item);
         if (branch !== '3d' || active3dId !== item.id) return;
         document.title = `Dadealbit 3D · ${item.actor} · ${item.label}`;
+      } else if (branch === 'spr') {
+        const v = ensureSpr();
+        await v.load(item);
+        if (branch !== 'spr' || activeSprId !== item.id) return;
+        document.title = `Dadealbit 2D立绘 · ${item.actor} · ${item.label}`;
       }
       syncUrl();
     } catch (e) {
       console.error(e);
-      if (!active3dId && !activeComboId) await setBranch('lobby');
-      toast('3D 模型加载失败，请稍后重试');
+      if (branch === '3d' && !active3dId && !activeComboId) await setBranch('lobby');
+      else if (branch === 'spr' && !activeSprId) await setBranch('lobby');
+      toast('展馆资源加载失败，请稍后重试');
     }
   }
 
@@ -484,9 +562,9 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
       selectCombo(next);
       return;
     }
-    const list = catalog.models3d;
+    const list = branch === '3d' ? catalog.models3d : catalog.spr;
     if (!list.length) return;
-    const curId = active3dId;
+    const curId = branch === '3d' ? active3dId : activeSprId;
     const idx = Math.max(0, list.findIndex(x => x.id === curId));
     const next = list[(idx + delta + list.length) % list.length];
     selectItem(next);
@@ -502,6 +580,7 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
           x.id.toLowerCase() === w ||
           x.id.toLowerCase() === base ||
           x.id.toLowerCase() === base + '_original' ||
+          x.id.toLowerCase() === base + '_spr' ||
           (x.code && x.code.toLowerCase() === base)
       );
       if (exact) return exact;
@@ -515,7 +594,7 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
   }
 
   async function setBranch(nextBranch, preferredId = null, preferredCombo = null) {
-    if (nextBranch !== '3d') nextBranch = 'lobby';
+    if (!['lobby', 'spr', '3d'].includes(nextBranch)) nextBranch = 'lobby';
     const prevBranch = branch;
     if (prevBranch === 'lobby') lobbyTitle = document.title;
     branch = nextBranch;
@@ -526,11 +605,18 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
     if (branch === 'lobby') {
       stopStudioVoice();
       viewer3d?.stop();
+      viewerSpr?.stop();
       stage.hidden = true;
       canvas3d.hidden = true;
+      canvasSpr.hidden = true;
       setLobbySuspended(false);
       document.title = lobbyTitle;
       $('loading').hidden = true;
+      const carryId = preferredId || (prevBranch === '3d' ? active3dId : prevBranch === 'spr' ? activeSprId : null);
+      if (carryId) {
+        const lobbyGuess = carryId.replace(/_spr$/i, '').replace(/_original$/i, '') + '_home';
+        if (getCurrentLobby()?.id !== lobbyGuess) selectLobbyById(lobbyGuess);
+      }
       syncUrl();
       return;
     }
@@ -538,12 +624,15 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
     setLobbySuspended(true);
     stage.hidden = false;
     ctrl3d.hidden = branch !== '3d';
+    ctrlSpr.hidden = branch !== 'spr';
     canvas3d.hidden = branch !== '3d';
+    canvasSpr.hidden = branch !== 'spr';
 
     try {
       const cat = await loadCatalog();
-      if (branch !== '3d') return;
+      if (branch !== '3d' && branch !== 'spr') return;
       if (branch === '3d') {
+        viewerSpr?.stop();
         loadStudioVoices();
         const v = await ensure3D();
         if (branch !== '3d') return;
@@ -567,13 +656,30 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
           sync3dState();
           document.title = `Dadealbit 3D · ${target.actor} · ${target.label}`;
         }
+      } else {
+        stopStudioVoice();
+        viewer3d?.stop();
+        const v = ensureSpr();
+        applyThemeBg(v.getTheme());
+        v.start();
+
+        const curLobby = getCurrentLobby();
+        const wantId = preferredId || (prevBranch === 'lobby' ? curLobby?.id : activeSprId);
+        const target = findBestMatch(cat.spr, wantId, prevBranch === 'lobby' ? curLobby : null);
+        if (activeSprId !== target.id) {
+          await selectItem(target);
+        } else {
+          renderTopBar();
+          syncSprState();
+          document.title = `Dadealbit 2D立绘 · ${target.actor} · ${target.label}`;
+        }
       }
       syncUrl();
     } catch (e) {
       console.error(e);
       catalogPromise = null;
-      if (branch === '3d') await setBranch('lobby');
-      toast('暂时无法加载 3D 展馆，请稍后重试');
+      if (branch !== 'lobby') await setBranch('lobby');
+      toast('暂时无法加载展馆分支，请稍后重试');
     }
   }
 
@@ -604,6 +710,7 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
     }
   });
   canvas3d.addEventListener('pointerdown', () => { if (!picker.hidden) closePicker(); }, true);
+  canvasSpr.addEventListener('pointerdown', () => { if (!picker.hidden) closePicker(); }, true);
 
   let pickupDownAt = 0;
   let pickupWasActive = false;
@@ -636,12 +743,16 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
   autoRotateBtn.onclick = () => viewer3d?.setAutoRotate(!viewer3d.autoRotate);
   pause3dBtn.onclick = () => viewer3d?.setPaused(!viewer3d.paused);
   replayComboBtn.onclick = () => viewer3d?.replayCombo();
+  blinkBtn.onclick = () => viewerSpr?.setBlink(!viewerSpr.blinkEnabled);
+  pauseSprBtn.onclick = () => viewerSpr?.setPaused(!viewerSpr.paused);
 
   themeBtn.onclick = () => {
     if (branch === '3d') viewer3d?.cycleTheme();
+    else if (branch === 'spr') viewerSpr?.cycleTheme();
   };
   resetBtn.onclick = () => {
     if (branch === '3d') viewer3d?.resetCamera();
+    else if (branch === 'spr') viewerSpr?.resetCamera();
     toast('已恢复默认镜头');
   };
   menuBtn.onclick = () => { closePicker(); openMenu(); };
@@ -655,6 +766,7 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
     const p = location.pathname.toLowerCase();
     let mode = 'lobby';
     if (modeParam === '3d' || hash === '3d' || /\/3d\/?$/.test(p) || comboParam) mode = '3d';
+    else if (modeParam === 'spr' || modeParam === '2d' || hash === 'spr' || hash === '2d' || /\/spr\/?$/.test(p)) mode = 'spr';
     return {mode, id: idParam, combo: comboParam};
   }
 
@@ -663,8 +775,13 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
       viewer3d.setPaused(!viewer3d.paused);
       return true;
     }
+    if (branch === 'spr' && viewerSpr) {
+      viewerSpr.setPaused(!viewerSpr.paused);
+      return true;
+    }
     return false;
   }
+
 
   return {
     get branch() { return branch; },

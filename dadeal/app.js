@@ -1,7 +1,7 @@
-import {createVoice} from './voice.js?v=ml10';
-import {createMusic} from './music.js?v=ml9';
+import {createVoice} from './voice.js?v=ml11';
+import {createMusic} from './music.js?v=ml10';
 import {Viewer} from "./viewer.js?v=ml6";
-import {createStudio} from './studio.js?v=web3d1';
+import {createStudio} from './studio.js?v=web3d2';
 
 const $=id=>document.getElementById(id);
 const icons={
@@ -34,7 +34,7 @@ document.querySelectorAll('[data-icon]').forEach(el=>icon(el,el.dataset.icon));
 const dialog=$('library');
 let library=[], favorites=new Set(), current=null, pending=null, tab='all', viewer;
 let filtered=[], nextLine=0, toastTimer;
-const FACE_COLUMNS=17;
+const FACE_COLUMNS=18;
 const nameOrder=new Intl.Collator('zh-CN-u-co-pinyin',{usage:'sort',sensitivity:'base',numeric:true});
 function get(k){try{return localStorage.getItem('shiguang.'+k)}catch{return null}}
 function save(k,v){try{localStorage.setItem('shiguang.'+k,v)}catch{}}
@@ -486,7 +486,7 @@ window.addEventListener('keydown',e=>{
 
 async function init(){
  $('controls').hidden=true;
- const r=await fetch('./library.json');
+ const r=await fetch('./library.json?v=ml4');
  if(!r.ok)throw Error('记忆大厅资料未能载入，请刷新重试。');
  library=await r.json();
  music.load(library);

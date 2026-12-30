@@ -279,7 +279,7 @@ export function createMusic({$,icon,get,save,toast}){
   }
   async function load(){
     try{
-      const r=await fetch('./bgm.json?v=ml3');
+      const r=await fetch('./bgm.json?v=ml4');
       if(!r.ok)throw Error('BGM map');
       config=await r.json();
       titles=new Set(Object.values(config.tracks).map(t=>t[0]));

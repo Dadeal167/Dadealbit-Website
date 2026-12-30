@@ -71,7 +71,7 @@ h1,h2,h3,p{margin:0}
   background-color:hsl(var(--hue,225) 72% 93%);object-fit:cover;
   box-shadow:inset 0 0 0 1px #ffffff9e,0 0 0 1px #273a6814
 }
-.avatar.face{background-image:url("./portraits.webp");background-repeat:no-repeat;background-size:1700% 1700%;background-position:var(--face-x) var(--face-y)}
+.avatar.face{background-image:url("./portraits.webp?v=ml4");background-repeat:no-repeat;background-size:1800% 1800%;background-position:var(--face-x) var(--face-y)}
 .avatar.mono{color:hsl(var(--hue) 44% 36%);font-size:18px;font-weight:650}
 #portrait .avatar{width:54px;height:54px;border-radius:16px;box-shadow:0 0 0 2px #fff,0 2px 9px #38437f24}
 #school{color:#59688b;font-size:12px}
@@ -289,7 +289,7 @@ input[type=checkbox]:checked::before{transform:translateX(16px)}
 
 /* --- Three-branch switcher & 2D/3D Studio Stage --- */
 #branches{
-  display:grid;grid-template-columns:repeat(2,1fr);gap:4px;
+  display:grid;grid-template-columns:repeat(3,1fr);gap:4px;
   background:var(--soft);padding:4px;border-radius:13px;margin:0 0 11px
 }
 #branches button{
