@@ -3,7 +3,8 @@
 const ascii=new TextDecoder('ascii');
 const AC=window.AudioContext||window.webkitAudioContext;
 const local=['127.0.0.1','localhost'].includes(location.hostname);
-const titleOf=n=>n.replace(/^Theme_/,'Theme ').replaceAll('_',' ');
+const TRACK_NAMES={Theme_337:'Step by Step (Night Arrange)'};
+const titleOf=n=>TRACK_NAMES[n]||n.replace(/^Theme_/,'Theme ').replaceAll('_',' ');
 const cleanVolume=n=>Math.max(0,Math.min(100,Number.isFinite(n)?n:30));
 
 function isAudioPayload(buf){
@@ -78,6 +79,8 @@ async function directoryFiles(folder,depth=0){
 export function createMusic({$,icon,get,save,toast}){
   let duck,voiced=false;
   let ctx,gain,source,config,item,track,active,serial=0,request,enabled=get('music')!=='off',paused=false;
+  let overrideId=null;
+  const listeners=new Set();
   let files=new Map(),busy=false,failure='',titles=new Set(),initial=true;
   const volume=$('musicVolume');
   volume.value=cleanVolume(Number(get('musicVolume')??30));
@@ -88,10 +91,18 @@ export function createMusic({$,icon,get,save,toast}){
   volume.oninput=()=>{updateVolume();save('musicVolume',volume.value)};
   updateVolume();
 
-  const hosted=()=>!!track&&(!local||item?.localBgm===track[0]);
+  const resolveTrack=()=>overrideId!=null?config?.tracks[String(overrideId)]:config?.tracks[config.lobbies[item?.id]];
+  const isPaused=()=>overrideId!=null?false:paused;
+  const hosted=()=>!!track&&(!local||overrideId!=null||item?.localBgm===track[0]);
   const available=()=>!!track&&(files.has(track[0])||hosted());
+  function emit(){
+    const playing=!!source&&enabled&&!isPaused()&&ctx?.state==='running';
+    const info={enabled,playing,available:available(),trackName:track?titleOf(track[0]):'',active,overrideId};
+    for(const fn of listeners)fn(info);
+  }
   function refresh(){
-    const playing=!!source&&enabled&&!paused&&ctx?.state==='running';
+    const effPaused=isPaused();
+    const playing=!!source&&enabled&&!effPaused&&ctx?.state==='running';
     $('music').classList.toggle('playing',playing);
     $('music').title=playing?'正在播放 · '+titleOf(active):'背景音乐 (M)';
     $('trackTitle').textContent=track?titleOf(track[0]):initial?'读取曲目…':'暂无对应曲目';
@@ -99,12 +110,14 @@ export function createMusic({$,icon,get,save,toast}){
     icon($('musicToggle'),enabled&&available()?'pause':'play');
     $('musicToggle').title=enabled&&available()?'关闭音乐 (M)':available()?'播放音乐 (M)':'选择本机曲库';
     $('musicToggle').setAttribute('aria-label',$('musicToggle').title);
-    $('trackState').textContent=failure||(busy?'正在匹配本机曲库…':!track?'随大厅切换':
-      !available()?'尚未连接本机曲库':!enabled?'已就绪 · 随大厅切换':paused?'随画面暂停':
+    const modeHint=overrideId!=null?'2D/3D 默认夜间配乐':'随大厅切换';
+    $('trackState').textContent=failure||(busy?'正在匹配本机曲库…':!track?modeHint:
+      !available()?'尚未连接本机曲库':!enabled?'已就绪 · '+modeHint:effPaused?'随画面暂停':
       !source?'正在载入…':active!==track[0]?'正在切换配乐…':ctx?.state!=='running'?'等待浏览器允许播放':'正在播放 · 循环');
     $('musicPicker').hidden=available()&&!failure&&!files.size;
     $('musicImport').disabled=busy;
     $('musicImport').textContent=files.size?'更换曲库 · '+files.size+' / '+titles.size+' 首':'选择本机曲库';
+    emit();
   }
   let warm=null;
   const tails=new Set();
@@ -145,7 +158,7 @@ export function createMusic({$,icon,get,save,toast}){
   }
   let armed=false;
   function unlock(){
-    if(!enabled||paused||!ctx)return;
+    if(!enabled||isPaused()||!ctx)return;
     if(ctx.state==='running'){disarm();return}
     ctx.resume().then(()=>{if(ctx?.state==='running')disarm();refresh()}).catch(()=>{});
   }
@@ -166,7 +179,7 @@ export function createMusic({$,icon,get,save,toast}){
       duck.connect(ctx.destination);
       ctx.onstatechange=()=>{if(ctx?.state==='running')disarm();refresh()};
     }
-    if(ctx.state!=='running'&&!paused){
+    if(ctx.state!=='running'&&!isPaused()){
       arm();
       ctx.resume().then(()=>{if(ctx?.state==='running')disarm();refresh()}).catch(()=>{
         if(interactive)failure='请再次点击播放';
@@ -257,33 +270,50 @@ export function createMusic({$,icon,get,save,toast}){
   };
   function toggle(){
     if(busy||!track)return;
-    if(enabled&&available()){enabled=false;save('music','off');disarm();stop();ctx?.suspend().catch(()=>{});refresh();return}
+    if(enabled&&available()){
+      if(ctx&&ctx.state!=='running'&&!isPaused()){wake(true);return}
+      enabled=false;save('music','off');disarm();stop();ctx?.suspend().catch(()=>{});refresh();return;
+    }
     if(!available()){choose();return}
     try{wake(true);failure='';enabled=true;save('music','on');play()}
     catch{failure='浏览器未开启音频';enabled=false;refresh()}
   }
   $('musicToggle').onclick=toggle;
+  function syncActiveTrack(){
+    track=resolveTrack();
+    if(!track||!enabled||!available()){stop();refresh();return}
+    if(ctx&&enabled){
+      if(isPaused())ctx.suspend().catch(()=>{});
+      else wake();
+    }
+    play();
+  }
   function select(next){
     item=next;failure='';
-    track=config?.tracks[config.lobbies[item?.id]];
-    if(!item||!enabled||!available()){stop();refresh();return}
-    play();
+    if(overrideId!=null){refresh();return}
+    syncActiveTrack();
+  }
+  function setOverride(trackId){
+    const nextId=trackId==null?null:String(trackId);
+    if(overrideId===nextId)return;
+    overrideId=nextId;failure='';
+    syncActiveTrack();
   }
   function pauseScene(value){
     paused=value;
     if(ctx&&enabled){
-      if(paused)ctx.suspend().catch(()=>{});
+      if(isPaused())ctx.suspend().catch(()=>{});
       else wake();
     }
     refresh();
   }
   async function load(){
     try{
-      const r=await fetch('./bgm.json?v=ml4');
+      const r=await fetch('./bgm.json?v=ml5');
       if(!r.ok)throw Error('BGM map');
       config=await r.json();
       titles=new Set(Object.values(config.tracks).map(t=>t[0]));
-      initial=false;select(item);
+      initial=false;syncActiveTrack();
     }catch{initial=false;failure='曲目表加载失败，请刷新';refresh()}
   }
   window.addEventListener('pagehide',()=>{enabled=false;disarm();stop();refresh()});
@@ -292,5 +322,11 @@ export function createMusic({$,icon,get,save,toast}){
     voiced=value;
     if(duck)duck.gain.setTargetAtTime(value ? .37 : 1,ctx.currentTime,value ? .055 : .2);
   }
-  return {load,select,toggle,pauseScene,prepare,cancelPrepare,speaking,clear:()=>select(null)};
+  function onChange(fn){
+    if(typeof fn!=='function')return()=>{};
+    listeners.add(fn);
+    emit();
+    return()=>listeners.delete(fn);
+  }
+  return {load,select,setOverride,onChange,toggle,pauseScene,prepare,cancelPrepare,speaking,clear:()=>select(null)};
 }

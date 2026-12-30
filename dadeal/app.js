@@ -1,7 +1,7 @@
 import {createVoice} from './voice.js?v=ml11';
-import {createMusic} from './music.js?v=ml10';
+import {createMusic} from './music.js?v=web3d4';
 import {Viewer} from "./viewer.js?v=ml6";
-import {createStudio} from './studio.js?v=web3d3';
+import {createStudio} from './studio.js?v=web3d4';
 
 const $=id=>document.getElementById(id);
 const icons={
@@ -55,7 +55,7 @@ const music=createMusic({$,icon,get,save,toast});
 const voice=createVoice({$,get,save,speaking:music.speaking});
 let lobbySuspended=false, wasPaused=false;
 const studio=createStudio({
- $,toast,get,save,speaking:music.speaking,openMenu:openLibrary,closeMenu,
+ $,toast,get,save,speaking:music.speaking,music,openMenu:openLibrary,closeMenu,
  getCurrentLobby:()=>current,
  selectLobbyById:id=>{const hit=library.find(x=>x.id===id);if(hit)select(hit)},
  setLobbySuspended:flag=>{
@@ -486,6 +486,8 @@ window.addEventListener('keydown',e=>{
 
 async function init(){
  $('controls').hidden=true;
+ const initBranch=studio.initialRoute();
+ if(initBranch.mode!=='lobby')music.setOverride(337);
  const r=await fetch('./library.json?v=ml4');
  if(!r.ok)throw Error('记忆大厅资料未能载入，请刷新重试。');
  library=await r.json();
@@ -493,7 +495,6 @@ async function init(){
  prepare();
  activate(createSlot($('scene')));
  await select(library.find(x=>x.id===get('last'))||library[0]);
- const initBranch=studio.initialRoute();
  if(initBranch.mode!=='lobby')await studio.setBranch(initBranch.mode,initBranch.id,initBranch.combo);
 }
 init().catch(failure);

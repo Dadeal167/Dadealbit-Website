@@ -4,7 +4,9 @@ import {resourceURL} from './resource-base.js?v=web3d3';
 import {StudioSprViewer} from './viewerspr.js?v=web3d3';
 import {createStudioBg} from './studio-bg.js?v=web3d3';
 
-export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu, getCurrentLobby, selectLobbyById, setLobbySuspended}) {
+const STUDIO_DEFAULT_BGM = 337; // Step by Step (Night Arrange)
+
+export function createStudio({$, toast, get, save, speaking, music, openMenu, closeMenu, getCurrentLobby, selectLobbyById, setLobbySuspended}) {
   const stage = $('studioStage');
   const canvas3d = $('model3dCanvas');
   const canvasSpr = $('sprCanvas');
@@ -35,6 +37,7 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
   const replayComboBtn = $('replayComboBtn');
   const blinkBtn = $('blinkBtn');
   const pauseSprBtn = $('pauseSprBtn');
+  const musicBtn = $('studioMusicBtn');
   const themeBtn = $('studioTheme');
   const resetBtn = $('studioReset');
   const menuBtn = $('studioMenuBtn');
@@ -604,6 +607,7 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
 
     if (branch === 'lobby') {
       stopStudioVoice();
+      music?.setOverride?.(null);
       studioBg.setBranch('lobby');
       viewer3d?.stop();
       viewerSpr?.stop();
@@ -623,6 +627,7 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
     }
 
     setLobbySuspended(true);
+    music?.setOverride?.(STUDIO_DEFAULT_BGM);
     stage.hidden = false;
     ctrl3d.hidden = branch !== '3d';
     ctrlSpr.hidden = branch !== 'spr';
@@ -747,6 +752,16 @@ export function createStudio({$, toast, get, save, speaking, openMenu, closeMenu
   blinkBtn.onclick = () => viewerSpr?.setBlink(!viewerSpr.blinkEnabled);
   pauseSprBtn.onclick = () => viewerSpr?.setPaused(!viewerSpr.paused);
 
+  if (musicBtn && music) {
+    music.onChange?.(st => {
+      musicBtn.classList.toggle('chosen', !!st.enabled);
+      musicBtn.setAttribute('aria-pressed', String(!!st.enabled));
+      musicBtn.textContent = st.enabled ? '♪ 音乐' : '♪ 静音';
+      const trackLabel = st.trackName || 'Step by Step (Night Arrange)';
+      musicBtn.title = st.enabled ? `关闭背景音乐 (M) · ${trackLabel}` : `开启背景音乐 (M) · ${trackLabel}`;
+    });
+    musicBtn.onclick = () => music.toggle();
+  }
   themeBtn.onclick = () => {
     studioBg.togglePanel();
   };

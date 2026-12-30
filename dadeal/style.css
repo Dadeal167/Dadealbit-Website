@@ -338,14 +338,14 @@ input[type=checkbox]:checked::before{transform:translateX(16px)}
 #studioStage[data-dark="1"] :is(#studioBranchPills button,#studioActions button,.studioChip,.studioToolRow button){
   color:#cbd5f5
 }
-#studioStage[data-dark="1"] :is(#studioBranchPills button.chosen,.studioChip.chosen,.studioToolRow button.chosen){
+#studioStage[data-dark="1"] :is(#studioBranchPills button.chosen,#studioActions button.chosen,.studioChip.chosen,.studioToolRow button.chosen){
   background:#4e6ef2;color:#fff;box-shadow:0 2px 10px #4e6ef255
 }
 #studioStage[data-dark="1"] #studioNotice{color:#b6c3e6}
 #studioBranchPills button,#studioActions button,.studioChip,.studioToolRow button{
   min-height:32px;padding:0 12px;border-radius:10px;font-size:13px;font-weight:600;color:#4a5c7e
 }
-#studioBranchPills button.chosen,.studioChip.chosen,.studioToolRow button.chosen{
+#studioBranchPills button.chosen,#studioActions button.chosen,.studioChip.chosen,.studioToolRow button.chosen{
   background:var(--blue);color:#fff;box-shadow:0 2px 10px #405dcc36
 }
 #studioNotice{
