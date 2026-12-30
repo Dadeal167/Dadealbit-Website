@@ -8,16 +8,61 @@
   <link rel="icon" type="image/png" sizes="96x96" href="./icon.png">
   <link rel="stylesheet" href="https://fontsapi.zeoseven.com/989/main/result.css" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fontsapi.zeoseven.com/83/main/result.css" crossorigin="anonymous">
-  <link rel="stylesheet" href="./style.css?v=ml10">
+  <link rel="stylesheet" href="./style.css?v=web3d1">
   <script src="./spine.js" defer></script>
   <script src="../assets/pointer.js?v=2" defer></script>
-  <script src="./app.js?v=ml10" type="module"></script>
+  <script src="./app.js?v=web3d1" type="module"></script>
 </head>
 
 <body>
 <canvas id="scene" tabindex="0" aria-keyshortcuts="Alt+W" aria-label="记忆大厅。轻点画面播放对话。按 Alt 加 W 或长按画面打开菜单；在头部拖动可以摸头。"></canvas>
 <canvas id="transition" hidden aria-hidden="true"></canvas>
 <div id="captions" role="status" aria-live="polite" aria-atomic="true" lang="zh-CN"></div>
+<section id="studioStage" hidden aria-label="3D 模型展馆">
+  <canvas id="model3dCanvas" hidden aria-label="3D Q版模型视图"></canvas>
+  <header id="studioTop">
+    <nav id="studioBranchPills" aria-label="分支快速切换">
+      <button data-branch="lobby" aria-pressed="false">记忆大厅</button>
+      <button data-branch="3d" aria-pressed="false">3D 模型</button>
+    </nav>
+    <div id="studioCharBar" aria-label="切换角色或组合">
+      <button id="studioPrevBtn" title="上一位">‹</button>
+      <button id="studioPickBtn" aria-expanded="false" aria-controls="studioPicker">正在载入目录…</button>
+      <button id="studioNextBtn" title="下一位">›</button>
+      <button id="studioComboBtn" hidden title="多人家具互动与联动胜利合演">多人联动</button>
+    </div>
+    <div id="studioActions">
+      <button id="studioTheme" title="切换展台背景">背景 · 晨光蓝</button>
+      <button id="studioReset" title="恢复默认镜头">重置镜头</button>
+      <button id="studioMenuBtn" title="打开记忆大厅与声音菜单 (Alt+W)">菜单</button>
+    </div>
+  </header>
+  <div id="studioNotice" role="status"></div>
+  <aside id="studioPicker" hidden aria-label="全角色与联动目录">
+    <div class="pickerHead">
+      <input type="search" id="studioSearch" placeholder="搜索角色名、服装、学园、家具或编号…" autocomplete="off">
+      <select id="studioSchool" aria-label="按学园筛选"><option value="">全部学园</option></select>
+      <button id="studioPickerClose" title="关闭目录">✕</button>
+    </div>
+    <nav id="studioPickerTabs" aria-label="分类"></nav>
+    <div id="studioPickerList" role="listbox"></div>
+    <div class="pickerFoot"><span id="studioPickerCount"></span><button id="studioPickerReset">清空筛选</button></div>
+  </aside>
+  <footer id="studioDock">
+    <div id="studioControls3d" hidden>
+      <div class="studioToolRow">
+        <button id="pickupBtn" class="studioPrimary" aria-pressed="false" title="按住拎起小人，或直接鼠标左键按住角色拖动拎起">拎起来</button>
+        <button id="studioVoiceBtn" class="chosen" aria-pressed="true" title="开关角色动作语音（拎起、互动反应、家具、战斗与胜利）">语音</button>
+        <button id="outlineBtn" class="chosen" aria-pressed="true" title="开关官方二次元平滑描边">描边</button>
+        <button id="weaponBtn" class="chosen" aria-pressed="true" title="开关原版3D武器（默认在胜利/战斗动作自动持枪）">武器</button>
+        <button id="autoRotateBtn" aria-pressed="false">自动旋转</button>
+        <button id="pause3dBtn">暂停</button>
+        <button id="replayComboBtn" hidden class="studioPrimary">重播联动</button>
+      </div>
+      <div id="animList" class="studioScrollRow" aria-label="动作与家具互动列表"></div>
+    </div>
+  </footer>
+</section>
 <div id="loading" class="sr" role="status"><span id="message">正在打开记忆大厅…</span></div>
 <dialog id="library" aria-labelledby="brand">
   <aside id="panel">
@@ -28,6 +73,10 @@
         <button id="fullscreen" title="全屏 (F)" aria-label="全屏" data-icon="expand"></button>
         <button id="closeLib" title="收起菜单 (Esc)" aria-label="收起菜单" data-icon="close" autofocus></button>
       </header>
+      <nav id="branches" aria-label="展馆分支">
+        <button data-branch="lobby" class="chosen" aria-pressed="true">记忆大厅</button>
+        <button data-branch="3d" aria-pressed="false">3D 模型</button>
+      </nav>
       <section id="controls" hidden aria-label="当前大厅">
         <div class="identity">
           <div id="portrait"></div>

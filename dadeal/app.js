@@ -1,6 +1,7 @@
 import {createVoice} from './voice.js?v=ml10';
 import {createMusic} from './music.js?v=ml9';
 import {Viewer} from "./viewer.js?v=ml6";
+import {createStudio} from './studio.js?v=web3d1';
 
 const $=id=>document.getElementById(id);
 const icons={
@@ -52,6 +53,20 @@ function toast(text){
 }
 const music=createMusic({$,icon,get,save,toast});
 const voice=createVoice({$,get,save,speaking:music.speaking});
+let lobbySuspended=false, wasPaused=false;
+const studio=createStudio({
+ $,toast,get,save,speaking:music.speaking,openMenu:openLibrary,closeMenu,
+ getCurrentLobby:()=>current,
+ selectLobbyById:id=>{const hit=library.find(x=>x.id===id);if(hit)select(hit)},
+ setLobbySuspended:flag=>{
+  if(lobbySuspended===!!flag)return;
+  lobbySuspended=!!flag;
+  if(viewer){
+   if(lobbySuspended){wasPaused=viewer.paused;viewer.paused=true;sync()}
+   else{viewer.paused=wasPaused;viewer.last=performance.now();sync()}
+  }
+ }
+});
 const fine=matchMedia('(any-pointer: fine)');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const tabPages={browse:'catalog',music:'musicPanel',settings:'options'};
@@ -224,6 +239,7 @@ function renderIdentity(){
  sync();
 }
 function select(item){
+ if(lobbySuspended)studio.setBranch('lobby');
  if(!item||!viewer)return;
  closeMenu();
  if(item===pending||(!pending&&item===current&&viewer.main&&$('error').hidden))return;
@@ -275,6 +291,7 @@ async function switchLoop(){
      // Neither the old speech nor its music is interrupted during loading.
      voice.select(item);music.select(item);
      if(replace)spare.park();
+     if(lobbySuspended){viewer.paused=true;sync()}
      renderIdentity();
      $('controls').hidden=false;
      if(dialog.open)listEntries();
@@ -456,10 +473,14 @@ window.addEventListener('keydown',e=>{
  if(e.key==='Escape'){closeMenu();return}
  if(e.target.matches('input,select')||!viewer?.main||!current)return;
  if(e.code==='KeyM'&&!e.repeat){e.preventDefault();music.toggle();return}
+ if(e.code==='KeyF'){fullscreen();return}
+ if(studio.branch!=='lobby'){
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat)studio.togglePause()}
+  return;
+ }
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)pause()}
  else if(e.key==='ArrowLeft')step(-1);
  else if(e.key==='ArrowRight')step(1);
- else if(e.code==='KeyF')fullscreen();
  else if(e.code==='KeyT'&&!e.repeat)talk();
 });
 
@@ -472,5 +493,7 @@ async function init(){
  prepare();
  activate(createSlot($('scene')));
  await select(library.find(x=>x.id===get('last'))||library[0]);
+ const initBranch=studio.initialRoute();
+ if(initBranch.mode!=='lobby')await studio.setBranch(initBranch.mode,initBranch.id,initBranch.combo);
 }
 init().catch(failure);
